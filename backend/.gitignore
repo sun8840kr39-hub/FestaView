@@ -1,0 +1,16 @@
+# 비밀 정보 (DB 비밀번호, SECRET_KEY, ANTHROPIC_API_KEY)
+.env
+.env.*
+!.env.example
+
+# 파이썬
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# 기타
+.DS_Store
+.idea/
+.vscode/
+*.log

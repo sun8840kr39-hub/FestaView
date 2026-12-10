@@ -1,0 +1,671 @@
+{
+  "info": {
+    "name": "얼렁뚝딱 festival_review API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:5000"
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. DB 연결 확인",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/health",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "health"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "1. 축제 요약 - 상주곶감축제",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/festivals/FST_REAL_01/summary",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "festivals",
+            "FST_REAL_01",
+            "summary"
+          ],
+          "query": []
+        },
+        "description": "전체 + 4대 항목별 긍정/부정 건수·비율"
+      }
+    },
+    {
+      "name": "2. 축제 요약 - 가상 한빛 축제",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/festivals/FST_DEMO_01/summary",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "festivals",
+            "FST_DEMO_01",
+            "summary"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "3. 후기 목록 - 필터 없음",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/festivals/FST_REAL_01/reviews?limit=10",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "festivals",
+            "FST_REAL_01",
+            "reviews"
+          ],
+          "query": [
+            {
+              "key": "limit",
+              "value": "10"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "4. 후기 목록 - 먹거리·부정·네이버 블로그",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/festivals/FST_REAL_01/reviews?category_id=CAT_FOOD&sentiment=부정&source=네이버 블로그&limit=10",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "festivals",
+            "FST_REAL_01",
+            "reviews"
+          ],
+          "query": [
+            {
+              "key": "category_id",
+              "value": "CAT_FOOD"
+            },
+            {
+              "key": "sentiment",
+              "value": "부정"
+            },
+            {
+              "key": "source",
+              "value": "네이버 블로그"
+            },
+            {
+              "key": "limit",
+              "value": "10"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "5. 오류 확인 - 없는 축제(404)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/festivals/NOPE/summary",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "festivals",
+            "NOPE",
+            "summary"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "6. 오류 확인 - 잘못된 감성값(400)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/festivals/FST_REAL_01/reviews?sentiment=좋음",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "festivals",
+            "FST_REAL_01",
+            "reviews"
+          ],
+          "query": [
+            {
+              "key": "sentiment",
+              "value": "좋음"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "7. 축제 목록",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/festivals",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "festivals"
+          ],
+          "query": []
+        }
+      }
+    },
+    {
+      "name": "8. 축제 목록 - 실제 축제만",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/festivals?type=real",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "festivals"
+          ],
+          "query": [
+            {
+              "key": "type",
+              "value": "real"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "9. 프로젝트 목록 - USER_0001",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/projects?user_id=USER_0001",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "projects"
+          ],
+          "query": [
+            {
+              "key": "user_id",
+              "value": "USER_0001"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "10. 프로젝트 생성",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{base_url}}/api/projects",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "projects"
+          ],
+          "query": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_id\": \"USER_0001\",\n  \"festival_id\": \"FST_REAL_01\",\n  \"title\": \"2027 상주곶감축제 운영 보완안\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "11. 공식문서 업로드(PDF/TXT) - Body에서 파일 선택",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{base_url}}/api/projects/PRJ_004/docs",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "projects",
+            "PRJ_004",
+            "docs"
+          ],
+          "query": []
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": ""
+            },
+            {
+              "key": "year",
+              "value": "2026",
+              "type": "text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "12. 공식문서 직접 입력(JSON)",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{base_url}}/api/projects/PRJ_004/docs",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "projects",
+            "PRJ_004",
+            "docs"
+          ],
+          "query": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"2027 상주곶감축제 운영 정보(직접입력)\",\n  \"year\": 2027,\n  \"items\": [\n    {\n      \"category_id\": \"CAT_WAIT\",\n      \"clause_summary\": \"곶감마켓 입구 대기줄 구획선 설치, 안내요원 6명 배치\",\n      \"page_ref\": \"직접입력\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "13. 대조 - PRJ_001",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/projects/PRJ_001/compare?sample=3",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "projects",
+            "PRJ_001",
+            "compare"
+          ],
+          "query": [
+            {
+              "key": "sample",
+              "value": "3"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "14. 대조 - 새 프로젝트 PRJ_004",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/projects/PRJ_004/compare?sample=3",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "projects",
+            "PRJ_004",
+            "compare"
+          ],
+          "query": [
+            {
+              "key": "sample",
+              "value": "3"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "15. 회원가입",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/auth/signup",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "signup"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"siyun.test@example.com\",\n  \"password\": \"pass1234!\",\n  \"name\": \"박시윤\",\n  \"org_name\": \"얼렁뚝딱\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const d = pm.response.json();",
+              "if (d.token) { pm.collectionVariables.set('token', d.token); }",
+              "pm.test('ok', () => pm.expect(d.ok).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16. 회원가입 - 이메일 중복(409)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/auth/signup",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "signup"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"siyun.test@example.com\",\n  \"password\": \"pass1234!\",\n  \"name\": \"박시윤\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "17. 로그인 (토큰 자동 저장)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/auth/login",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"siyun.test@example.com\",\n  \"password\": \"pass1234!\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const d = pm.response.json();",
+              "if (d.token) { pm.collectionVariables.set('token', d.token); }",
+              "pm.test('ok', () => pm.expect(d.ok).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18. 로그인 - 비밀번호 틀림(401)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/auth/login",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"siyun.test@example.com\",\n  \"password\": \"wrong1234\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "19. 내 정보 (토큰 사용)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/auth/me",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "me"
+          ]
+        }
+      }
+    },
+    {
+      "name": "20. AI 보완 초안 생성 - 주차",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/projects/PRJ_001/actions/generate",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "projects",
+            "PRJ_001",
+            "actions",
+            "generate"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"category_id\": \"CAT_PARKING\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "21. AI 보완 초안 재생성 - ACT_005 덮어쓰기",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/projects/PRJ_001/actions/generate",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "projects",
+            "PRJ_001",
+            "actions",
+            "generate"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"category_id\": \"CAT_PARKING\",\n  \"action_id\": \"ACT_005\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "22. AI 보완 초안 - 템플릿 강제(use_llm=false)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/projects/PRJ_001/actions/generate",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "projects",
+            "PRJ_001",
+            "actions",
+            "generate"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"category_id\": \"CAT_WAIT\",\n  \"use_llm\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

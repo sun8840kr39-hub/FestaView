@@ -1,0 +1,392 @@
+# 얼렁뚝딱 festival_review API 명세서 (v1.1)
+
+- Base URL (로컬): `http://127.0.0.1:5000`
+- 응답 형식: JSON (UTF-8). 모든 응답에 `ok`(true/false)가 들어 있습니다.
+- CORS: `/api/*` 전체 허용입니다(개발용). 배포할 때는 `.env`의 `CORS_ORIGINS`에 프론트 주소를 넣어 주세요.
+- 인증: `POST /api/auth/login`으로 받은 토큰을 `Authorization: Bearer <token>` 헤더로 보냅니다. 지금은 `/api/auth/me`만 토큰이 필수이고, 나머지 API는 기존처럼 `user_id` 파라미터로 동작합니다.
+- 작성일: 2026-12-09 (v1.1: 8~11번 추가) / 아래 예시 응답은 실제 DB(reviews 667건, 06 적용)에서 받은 값입니다. 배열은 일부만 표시했습니다.
+
+## 엔드포인트 한눈에 보기
+| No | Method | URL | 화면 | 설명 |
+|---|---|---|---|---|
+| 1 | GET | `/api/festivals` | SCR_01 홈 | 축제 목록 + 유효 후기 수 + 공식문서 수 |
+| 2 | GET | `/api/festivals/{festival_id}/summary` | SCR_02~03 | 전체 및 4대 항목별 긍정/부정 건수·비율 |
+| 3 | GET | `/api/festivals/{festival_id}/reviews` | SCR_02~03 | 후기 목록(항목·감성·채널 필터) |
+| 4 | GET | `/api/projects` | SCR_04 작업실 | 프로젝트 목록 |
+| 5 | POST | `/api/projects` | SCR_04 | 새 프로젝트 생성 |
+| 6 | POST | `/api/projects/{project_id}/docs` | SCR_05 탭1 | 공식문서 등록(PDF/TXT 업로드 또는 직접 입력) |
+| 7 | GET | `/api/projects/{project_id}/compare` | SCR_05 탭2 | 4대 항목별 공식 조항과 실제 후기 대조 |
+| 8 | POST | `/api/auth/signup` | SCR_07 | 이메일 회원가입(FR-AD-001~003) |
+| 9 | POST | `/api/auth/login` | SCR_07 | 로그인, 토큰 발급(FR-AD-004~005) |
+| 10 | GET | `/api/auth/me` | 공통 | 토큰으로 내 정보 확인 |
+| 11 | POST | `/api/projects/{project_id}/actions/generate` | SCR_05 탭3 | AI 보완 초안 생성·재생성(FR-AD-014~015) |
+| - | GET | `/api/health` | - | DB 연결 확인(테스트용) |
+
+**공통 오류 응답**
+```json
+{ "ok": false, "error": "프로젝트를 찾을 수 없습니다: PRJ_999" }
+```
+| 코드 | 상황 |
+|---|---|
+| 400 | 파라미터나 본문 값이 잘못됨 |
+| 401 | 로그인 실패, 토큰 없음·만료·위조 |
+| 404 | 없는 축제, 프로젝트, 회원, 개선과제이거나 없는 URL |
+| 409 | 이미 가입된 이메일 |
+| 413 | 업로드 파일이 10MB를 넘음 |
+| 422 | PDF에서 텍스트를 추출하지 못함(스캔 이미지 PDF), 또는 초안을 만들 자료(조항·부정 후기)가 없음 |
+| 500 | DB 연결 오류 등. `detail`에 원인이 들어 있습니다. |
+
+**코드값**
+- category_id: `CAT_PARKING`(주차), `CAT_WAIT`(대기 줄), `CAT_FOOD`(먹거리), `CAT_BOOTH`(부스)
+- sentiment: `긍정`, `부정`
+- source(채널): `네이버 블로그`, `네이버 카페`, `네이버 지도`, `카카오맵`
+- stage: `등록`, `대조`, `초안`
+- festival_id: 가상 `FST_DEMO_01~04`, 실제(상주) `FST_REAL_01~03`
+
+---
+
+## 1. GET /api/festivals
+전체 축제 목록입니다. 대표 시연 축제가 맨 앞에 옵니다. 후기 수와 문서 수는 DB에서 실시간으로 셉니다.
+
+| 파라미터 | 위치 | 필수 | 설명 |
+|---|---|---|---|
+| type | query | X | `demo`는 가상 축제만, `real`은 실제 축제만 |
+
+```json
+{
+  "ok": true, "count": 7,
+  "data": [
+    { "festival_id": "FST_DEMO_01", "name": "한빛 강변 봄꽃축제", "data_type": "가상",
+      "category": "자연/봄꽃", "region": "가상시 한빛구", "organizer": "한빛문화관광재단",
+      "years_covered": "2024~2026", "analysis_period": "2024.05 ~ 2026.05",
+      "is_primary_demo": true, "valid_review_count": 240, "official_doc_count": 3 },
+    { "festival_id": "FST_REAL_01", "name": "상주곶감축제", "data_type": "실제",
+      "category": null, "region": "경북 상주시", "organizer": null,
+      "years_covered": "2024~2026", "analysis_period": "2024.12 ~ 2026.12",
+      "is_primary_demo": false, "valid_review_count": 235, "official_doc_count": 0 }
+  ]
+}
+```
+
+## 2. GET /api/festivals/{festival_id}/summary
+축제 하나의 전체 및 4대 항목별 긍정/부정 건수와 비율(%)입니다. 후기가 없는 항목도 0건으로 포함됩니다.
+
+```json
+{
+  "ok": true,
+  "festival": { "festival_id": "FST_REAL_01", "name": "상주곶감축제", "region": "경북 상주시" },
+  "overall": { "total": 235, "positive": 132, "negative": 103, "positive_pct": 56.2, "negative_pct": 43.8 },
+  "categories": [
+    { "category_id": "CAT_PARKING", "category_name": "주차", "total": 15, "positive": 8, "negative": 7, "positive_pct": 53.3, "negative_pct": 46.7 },
+    { "category_id": "CAT_WAIT", "category_name": "대기 줄", "total": 46, "positive": 16, "negative": 30, "positive_pct": 34.8, "negative_pct": 65.2 }
+  ]
+}
+```
+
+## 3. GET /api/festivals/{festival_id}/reviews
+| 파라미터 | 위치 | 필수 | 기본값 | 설명 |
+|---|---|---|---|---|
+| category_id | query | X | | 운영항목 |
+| sentiment | query | X | | `긍정` 또는 `부정`. 다른 값을 넣으면 400 |
+| source | query | X | | 채널 |
+| limit | query | X | 20 | 1~100 |
+| offset | query | X | 0 | 건너뛸 건수(페이지 = offset / limit) |
+
+```json
+{
+  "ok": true,
+  "festival": { "festival_id": "FST_REAL_01", "name": "상주곶감축제", "region": "경북 상주시" },
+  "filters": { "category_id": "CAT_FOOD", "sentiment": "부정", "source": null },
+  "available_sources": ["네이버 블로그", "네이버 지도", "카카오맵"],
+  "total": 41, "limit": 1, "offset": 0,
+  "data": [
+    { "review_id": "REV_SJ_0074", "category_id": "CAT_FOOD", "category_name": "먹거리",
+      "tag_id": null, "tag_name": null, "sentiment": "부정", "source": "네이버 블로그",
+      "content": "윤효손은 곶감이 예전에는 진주의 산물이었는데 ...", "created_at": "2026-12-06" }
+  ]
+}
+```
+- `tag_id`가 null이면 세부태그 미분류 문장입니다.
+- `available_sources`는 채널 필터 드롭다운에 쓰면 됩니다.
+
+## 4. GET /api/projects
+| 파라미터 | 위치 | 필수 | 설명 |
+|---|---|---|---|
+| user_id | query | X | 내 프로젝트만 조회(예: USER_0001). 없으면 전체 |
+
+```json
+{
+  "ok": true, "count": 1,
+  "data": [
+    { "project_id": "PRJ_001", "user_id": "USER_0001", "festival_id": "FST_DEMO_01",
+      "festival_name": "한빛 강변 봄꽃축제", "title": "2027 한빛 강변 봄꽃축제 운영 보완안",
+      "stage": "초안", "doc_count": 3, "action_count": 4, "updated_at": "2026-12-02 00:00:00" }
+  ]
+}
+```
+정렬은 수정일시 최신순입니다.
+
+## 5. POST /api/projects
+Content-Type: `application/json`
+| 필드 | 필수 | 설명 |
+|---|---|---|
+| user_id | O | 회원 ID (users에 있어야 함) |
+| festival_id | O | 대상 축제 ID |
+| title | O | 프로젝트명(200자 이하) |
+
+요청
+```json
+{ "user_id": "USER_0001", "festival_id": "FST_REAL_01", "title": "2027 상주곶감축제 운영 보완안" }
+```
+응답 `201 Created`
+```json
+{ "ok": true,
+  "data": { "project_id": "PRJ_004", "user_id": "USER_0001", "festival_id": "FST_REAL_01",
+            "title": "2027 상주곶감축제 운영 보완안", "stage": "등록", "doc_count": 0,
+            "updated_at": "2026-12-09 00:26:41" } }
+```
+project_id는 서버가 `PRJ_` 다음 번호로 자동 생성합니다.
+
+## 6. POST /api/projects/{project_id}/docs
+공식문서를 등록합니다. 아래 두 방식 중 하나로 보내면 됩니다.
+
+### (A) 파일 업로드: `multipart/form-data`
+| 필드 | 필수 | 설명 |
+|---|---|---|
+| file | O | `.pdf` 또는 `.txt` (10MB 이하). TXT는 UTF-8과 CP949(메모장 ANSI)를 모두 읽습니다. |
+| title | X | 문서 제목. 없으면 파일명을 씁니다. |
+| year | X | 문서 연도 |
+
+처리 순서
+1. 임시 파일로 저장합니다.
+2. 텍스트만 추출합니다.
+3. 원본은 즉시 `os.remove`로 삭제합니다. 응답의 `original_file_deleted: true`가 삭제 완료 표시입니다.
+4. 추출한 텍스트를 줄 단위로 4대 항목에 자동 분류해, 항목별로 official_docs에 1행씩 저장합니다.
+
+프론트 예시(fetch)
+```js
+const fd = new FormData();
+fd.append("file", fileInput.files[0]);
+fd.append("year", "2026");
+const res = await fetch(`${BASE}/api/projects/PRJ_004/docs`, { method: "POST", body: fd });
+```
+
+### (B) 운영 정보 직접 입력: `application/json`
+항목을 직접 지정하는 방식입니다(권장).
+```json
+{ "title": "2027 상주곶감축제 운영 정보(직접입력)", "year": 2027,
+  "items": [
+    { "category_id": "CAT_WAIT", "clause_summary": "곶감마켓 입구 대기줄 구획선 설치, 안내요원 6명 배치", "page_ref": "직접입력" }
+  ] }
+```
+자유 텍스트로 보내면 업로드와 같은 방식으로 자동 분류합니다.
+```json
+{ "title": "운영 메모", "text": "주차장 3개소 운영 및 셔틀 30분 간격\n푸드트럭 10대 운영, 가격 정찰제" }
+```
+
+응답 `201 Created` (업로드 예시)
+```json
+{
+  "ok": true, "project_id": "PRJ_004", "festival_id": "FST_REAL_01",
+  "title": "2026_운영계획서.pdf", "source_type": "upload_pdf",
+  "original_file_deleted": true, "saved_count": 4,
+  "docs": [
+    { "doc_id": "DOC_007", "category_id": "CAT_PARKING", "page_ref": null,
+      "clause_summary": "2. 주차 및 교통 운영 계획 (CAT_PARKING)\n본 행사장 제1주차장(500면) 및 외곽 임시주차장 2개소(총 1,200면) 운영\n..." },
+    { "doc_id": "DOC_008", "category_id": "CAT_WAIT", "page_ref": null,
+      "clause_summary": "3. 체험 부스 및 대기 동선 관리 (CAT_WAIT / CAT_BOOTH)\n주요 체험존 대기줄 구획선 설치 및 현장 안내 스태프 12명 배치" }
+  ]
+}
+```
+- `source_type`: `upload_pdf`, `upload_txt`, `direct_input` 중 하나입니다.
+- 직접 입력일 때 `original_file_deleted`는 null입니다.
+- 응답의 `clause_summary`는 앞 200자만 보여 줍니다. DB에는 항목당 최대 4,000자까지 저장됩니다.
+- 등록이 끝나면 프로젝트의 `doc_count`가 1 늘어납니다.
+
+자동 분류 규칙
+- 줄에 `CAT_` 코드가 있으면 그 항목으로 분류합니다.
+- 번호 제목 줄(`3. ... (CAT_WAIT / CAT_BOOTH)`)의 코드는 다음 제목이 나올 때까지 아래 줄의 후보가 됩니다.
+- 그 밖의 줄은 키워드 점수가 가장 높은 항목으로 분류합니다. 항목 대표어(주차, 대기, 먹거리, 부스 등)는 2점, tags 키워드는 1점입니다.
+- 어느 항목에도 맞지 않는 줄은 버립니다. 문서 전체가 하나도 맞지 않으면 category_id를 NULL로 1행 저장합니다.
+
+## 7. GET /api/projects/{project_id}/compare
+프로젝트 대상 축제의 공식문서 조항과 실제 후기를 4대 항목별로 나란히 돌려줍니다.
+
+| 파라미터 | 위치 | 필수 | 기본값 | 설명 |
+|---|---|---|---|---|
+| sample | query | X | 5 | 항목별로 보여 줄 후기 수(0~20). 부정과 태그 있는 후기, 최신순 우선 |
+| sentiment | query | X | | 예시 후기를 `긍정` 또는 `부정`으로 제한 |
+
+```json
+{
+  "ok": true,
+  "project": { "project_id": "PRJ_001", "title": "2027 한빛 강변 봄꽃축제 운영 보완안", "stage": "초안",
+               "festival_id": "FST_DEMO_01", "festival_name": "한빛 강변 봄꽃축제" },
+  "categories": [
+    {
+      "category_id": "CAT_PARKING", "category_name": "주차",
+      "official_clauses": [
+        { "doc_id": "DOC_001", "year": 2026, "title": "2026 한빛 강변 봄꽃축제 기본운영계획서.pdf",
+          "category_id": "CAT_PARKING", "page_ref": "p.14",
+          "clause_summary": "주말 방문객 증가에 대비해 외곽 임시주차장 2개소 운영 및 20분 간격 무료 셔틀버스 배차" }
+      ],
+      "review_stats": { "total": 86, "positive": 12, "negative": 74, "positive_pct": 14.0, "negative_pct": 86.0 },
+      "top_negative_tags": [
+        { "tag_id": "TAG_PARK_JAM", "tag_name": "혼잡", "count": 40 },
+        { "tag_id": "TAG_PARK_SPACE", "tag_name": "공간 부족", "count": 24 }
+      ],
+      "reviews": [
+        { "review_id": "REV_0114", "sentiment": "부정", "tag_id": "TAG_PARK_SPACE", "tag_name": "공간 부족",
+          "source": "네이버 블로그", "created_at": "2026-05-25",
+          "content": "실시간 만차 안내가 없어서 입구까지 들어갔다가 다시 회차하는 차량이 너무 많았습니다." }
+      ],
+      "has_gap": false
+    }
+  ],
+  "unclassified_docs": []
+}
+```
+- `categories`는 항상 4개(주차, 대기 줄, 먹거리, 부스) 순서로 옵니다.
+- `has_gap: true`는 부정 후기가 긍정보다 많은데 그 항목의 공식 조항이 없다는 뜻입니다. 보완이 필요한 항목으로 강조하면 됩니다.
+- `unclassified_docs`는 항목을 정하지 못한 문서(category_id NULL)입니다.
+
+---
+
+## 8. POST /api/auth/signup
+Content-Type: `application/json`
+| 필드 | 필수 | 설명 |
+|---|---|---|
+| email | O | 이메일. 소문자로 저장하며 중복이면 409 |
+| password | O | 8자 이상. `werkzeug.security.generate_password_hash`(scrypt)로 해시해서 `users.password_hash`에 저장합니다. 평문은 저장하지 않아요. |
+| name | O | 이름 |
+| org_name / org_type | X | 소속 기관명·유형 |
+
+요청
+```json
+{ "email": "siyun.test@example.com", "password": "pass1234!", "name": "박시윤", "org_name": "얼렁뚝딱" }
+```
+응답 `201 Created` (가입과 동시에 로그인 토큰 발급)
+```json
+{ "ok": true,
+  "user": { "user_id": "USER_0005", "email": "siyun.test@example.com", "name": "박시윤",
+            "org_name": "얼렁뚝딱", "org_type": null, "plan_type": "FREE", "auth_provider": "EMAIL",
+            "created_at": "2026-12-09 00:38:32" },
+  "token": "eyJ1c2VyX2lkIjoiVVNFUl8wMDA1In0.axijCA.9us4b...", "expires_in": 86400 }
+```
+| 오류 | 메시지 |
+|---|---|
+| 400 | `email, password, name은 필수입니다` / `이메일 형식이 올바르지 않습니다` / `비밀번호는 8자 이상이어야 합니다` |
+| 409 | `이미 가입된 이메일입니다` |
+
+## 9. POST /api/auth/login
+요청
+```json
+{ "email": "siyun.test@example.com", "password": "pass1234!" }
+```
+응답 `200` — 회원가입 응답과 같은 형식(`user`, `token`, `expires_in`초)입니다. `password_hash`는 어떤 응답에도 넣지 않습니다.
+
+| 오류 | 메시지 |
+|---|---|
+| 401 | `이메일 또는 비밀번호가 올바르지 않습니다` (어느 쪽이 틀렸는지 알려주지 않음) |
+| 401 | `NAVER 간편가입 계정입니다. NAVER 로그인을 이용해 주세요` / `비밀번호가 없는 데모 계정입니다` |
+
+**토큰 사용법 (프론트)**
+```js
+const { token } = await (await fetch(`${BASE}/api/auth/login`, {
+  method: "POST", headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ email, password }) })).json();
+localStorage.setItem("token", token);
+// 이후 요청
+fetch(`${BASE}/api/auth/me`, { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } });
+```
+- 토큰은 서버의 `SECRET_KEY`로 서명한 값입니다(itsdangerous). 유효기간은 기본 24시간(`TOKEN_MAX_AGE_HOURS`)이에요.
+- 로그아웃은 프론트에서 저장한 토큰을 지우면 됩니다.
+
+## 10. GET /api/auth/me
+헤더 `Authorization: Bearer <token>` 필수. 응답은 `{ "ok": true, "user": {...} }`입니다. 토큰이 없거나 만료·위조된 경우 401을 돌려줍니다.
+
+## 11. POST /api/projects/{project_id}/actions/generate
+선택한 운영항목의 공식 조항(official_docs)과 부정 후기(reviews, 최대 30건)를 모아 Claude API로 보완 초안을 만들고, actions 테이블에 저장한 뒤 결과를 돌려줍니다.
+
+| 필드 | 필수 | 설명 |
+|---|---|---|
+| category_id | O | `CAT_PARKING`, `CAT_WAIT`, `CAT_FOOD`, `CAT_BOOTH` |
+| action_id | X | 넣으면 그 개선과제를 **재생성**해 덮어씁니다(FR-AD-015). 없으면 새 과제(ACT_###)를 만듭니다. |
+| use_llm | X | `false`면 API 키가 있어도 기본 템플릿을 씁니다(시연용). |
+
+요청 (생성 / 재생성)
+```json
+{ "category_id": "CAT_PARKING" }
+{ "category_id": "CAT_PARKING", "action_id": "ACT_005" }
+```
+응답 `201 Created` (아래는 API 키 없이 받은 실제 템플릿 응답입니다. 키가 있으면 `generator`가 `"claude-opus-5-5"`, `fallback_reason`이 null이고 `result` 문장이 Claude가 쓴 내용으로 바뀝니다.)
+```json
+{
+  "ok": true, "action_id": "ACT_005", "regenerated": false,
+  "generator": "fallback_template", "fallback_reason": "ANTHROPIC_API_KEY가 설정되지 않음(.env 확인)",
+  "project_id": "PRJ_001", "category_id": "CAT_PARKING", "category_name": "주차",
+  "result": {
+    "issue_evidence": "한빛 강변 봄꽃축제의 주차 관련 후기 86건 중 부정 후기가 74건(86.0%)입니다. 주요 불편은 혼잡 15건, 공간 부족 9건, 사고 6건입니다. ...",
+    "improvement_candidates": ["피크 시간대 진입로 분산 안내와 실시간 만차 정보 제공", "외곽 임시주차장 확충과 셔틀 배차 간격 단축"],
+    "action_title": "주차 운영 보완: 피크 시간대 진입로 분산 안내와 실시간 만차 정보 제공",
+    "ai_draft": "[관찰된 문제] 주차 항목에서 부정 후기 비율이 86.0%로 나타났습니다. [원인 가설] ... [실행 방안] ... [확인 지표] ...",
+    "extra_check_needed": ["시간대별 주차장 만차 시각 기록", "셔틀 탑승 인원·배차 기록"],
+    "evidence_review_ids": ["REV_0114", "REV_0183", "REV_0001"]
+  },
+  "inputs": { "official_clause_count": 1, "negative_review_count": 74, "reviews_sent": 30 }
+}
+```
+- 화면 순서는 `issue_evidence`(이슈 근거) → `improvement_candidates`(보완 후보) → `ai_draft`(AI 보완 초안) → `extra_check_needed`(추가 확인 자료)입니다.
+- `generator`가 `fallback_template`이면 API 키가 없거나 호출에 실패해서 기본 템플릿으로 만든 결과입니다. 이유는 `fallback_reason`에 들어 있어요. 응답 형식은 똑같아서 프론트는 키 없이도 개발할 수 있습니다.
+- Claude 호출은 수십 초 걸릴 수 있습니다. 프론트에서 로딩 표시를 하고, fetch 제한 시간은 넉넉히(2분 이상) 잡아 주세요.
+- `evidence_review_ids`는 실제로 보낸 후기 ID만 남기도록 서버에서 다시 걸러 냅니다.
+
+**actions 테이블 저장 위치**
+| 결과 항목 | actions 컬럼 |
+|---|---|
+| 이슈 근거 | review_finding |
+| 보완 후보 + AI 보완 초안 | ai_draft (`[보완 후보]` 목록 다음에 `[AI 보완 초안]` 본문) |
+| 과제명 | action_title |
+| 추가 확인 자료 | extra_check_needed (줄마다 `- `) |
+| 근거 후기 | evidence_review_ids (쉼표 구분) |
+| 공식 조항 | official_clause (`[DOC_001 p.14] 조항...`), doc_id는 첫 조항 문서 |
+| 단계 | stage = `초안`, 프로젝트 stage도 `초안`으로 변경 |
+
+**LLM 설정 (.env)**
+| 키 | 기본값 | 설명 |
+|---|---|---|
+| ANTHROPIC_API_KEY | (없음) | Claude API 키. 비우면 템플릿으로 응답 |
+| CLAUDE_MODEL | `claude-opus-5-5` | 사용할 모델 |
+| LLM_ENABLED | `true` | `false`면 항상 템플릿 |
+
+호출은 공식 Anthropic Python SDK의 structured outputs(`client.beta.messages.parse` + Pydantic)로 JSON 형식을 보장합니다. 안전 분류기가 거절할 경우에 대비해 서버 측 대체 모델(`fallbacks: "default"`)도 켜 두었습니다.
+
+---
+
+## 알아 둘 점 (현재 스키마의 한계)
+- 스키마 변경은 `users.password_hash` 1개뿐입니다(12/9). 기존 DB는 `mysql_final/08_alter_users_password.sql`을 한 번 실행해야 회원가입·로그인이 동작합니다.
+- official_docs에는 project_id가 없고 festival_id만 있습니다. 그래서 같은 축제를 대상으로 한 프로젝트끼리는 공식문서를 함께 봅니다. 프로젝트별로 분리하려면 official_docs에 project_id 컬럼을 추가해야 합니다(스키마 변경 필요, 팀 결정 사항).
+- 원본 파일은 저장하지 않습니다. 추출한 텍스트만 official_docs.clause_summary에 남습니다.
+- ID(USER_, PRJ_, DOC_, ACT_)는 현재 최대 번호 + 1로 만듭니다. 동시에 여러 명이 생성하면 충돌할 수 있으니, 시연 이후에는 시퀀스 방식으로 바꾸는 것을 권장합니다.
+
+
+---
+
+## v1.2 추가 반영 사항 (2026-12-09 ~ 12-10)
+
+### 1. 공식문서 업로드 확장 (`POST /api/projects/<project_id>/docs`)
+- **지원 형식 확장:** `PDF`, `TXT` → **`PDF`, `HWPX`, `TXT`** + 직접 입력
+  - `.hwpx` 파일은 추가 외부 패키지 없이 Python 표준 라이브러리(`zipfile`, `xml.etree.ElementTree`)로 본문 텍스트 추출
+  - 텍스트 추출 직후 `finally` 블록에서 원본 파일 즉시 삭제 (`"original_file_deleted": true`)
+- **개인정보(PII) 자동 마스킹:** 업로드 문서 및 직접 입력 텍스트 내 휴대폰·유선전화번호, 이메일, 주민등록번호를 자동 마스킹 후 DB 저장 (`"pii_masked": true`)
+
+### 2. 프로젝트 수정 · 복제 · 삭제 API (`SCR_04` `⋮` 메뉴 대응)
+| 메서드 | 경로 | 설명 | 요청 Body 예시 |
+|---|---|---|---|
+| `PATCH` | `/api/projects/<project_id>` | 프로젝트 이름·단계(`등록`/`대조`/`초안`) 수정 | `{"title": "새 제목", "stage": "대조"}` |
+| `POST` | `/api/projects/<project_id>/duplicate` | 프로젝트 및 연관 개선과제(`actions`) 일괄 복제 | `{}` 또는 `{"title": "복사본 제목"}` |
+| `DELETE` | `/api/projects/<project_id>` | 하위 `actions` 안전 정리 후 프로젝트 삭제 | 없음 |
+
+### 3. 상주 실제 공식문서 · 프로젝트 · Gap SQL 추가 (`09_insert_sangju_official_docs_and_gap.sql`)
+- 나라장터 상주 실제 공고/과업지시서 3건(`DOC_SJ_01~03`) + 상주 B2B 프로젝트(`PRJ_REAL_01`) + Gap 개선과제 4건(`ACT_SJ_01~04`)
+- `GET /api/projects/PRJ_REAL_01/compare`로 실제 나라장터 조항 ↔ 상주 방문객 후기 대조 확인 가능

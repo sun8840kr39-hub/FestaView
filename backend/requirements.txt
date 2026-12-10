@@ -1,0 +1,8 @@
+flask>=3.0
+pymysql>=1.1
+cryptography>=42   # MySQL 8 기본 인증(caching_sha2_password)에 필요
+python-dotenv>=1.0
+flask-cors>=4.0
+pypdf>=4.0
+anthropic>=2.18    # Claude API (AI 보완 초안). 키가 없으면 기본 템플릿으로 동작
+pydantic>=2.0
