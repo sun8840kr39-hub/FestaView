@@ -33,3 +33,5 @@ export async function authenticate(mode, values) {
   return verified.user
 }
 export function useAuth() { return useSyncExternalStore(listener => { listeners.add(listener); return () => listeners.delete(listener) }, () => state) }
+
+export function getAuthToken() { return readToken() }

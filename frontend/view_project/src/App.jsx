@@ -1,3 +1,4 @@
+import WorkspacePage from './pages/WorkspacePage'
 import { useLocation, useNavigate } from 'react-router'
 import HomeHeader from './components/HomeHeader'
 import AppLink from './utils/AppLink'
@@ -35,26 +36,23 @@ return () => window.removeEventListener('keydown', handleKey)
 
   if (location.pathname === '/auth/login') return <AuthPage key="login" />
   if (location.pathname === '/auth/signup') return <AuthPage key="signup" mode="signup" />
-  if (['SCR_04', 'SCR_05'].includes(new URLSearchParams(location.search).get('screen'))) {
-    if (status === 'checking') return <p role="status">로그인 정보를 확인하는 중입니다.</p>
-    if (!user) return <AuthPage />
-    return <main className="fv-auth-page"><section className="auth-card"><h1>내 축제 작업실</h1><p>작업실은 준비 중입니다.</p><AppLink href="/">홈으로 돌아가기</AppLink></section></main>
-  }
-
   const screen = new URLSearchParams(location.search).get('screen')
-  if (screen !== 'SCR_02') {
+  const isWorkspace = ['SCR_04', 'SCR_05'].includes(screen)
+  if (isWorkspace && status === 'checking') return <p role="status">로그인 정보를 확인하는 중입니다.</p>
+  if (isWorkspace && !user) return <AuthPage />
+  if (screen !== 'SCR_02' && !isWorkspace) {
     return <><HomeHeader />{screen === 'SCR_08' ? <PricingPage /> : <HomePage />}</>
   }
 
   return (
     <div className={`app-layout${collapsed ? ' is-collapsed' : ''}`}>
-      <Sidebar collapsed={collapsed} onToggle={() => setCollapsed(value => !value)} onOpenPanel={openPanel} />
+      <Sidebar collapsed={collapsed} onToggle={() => setCollapsed(value => !value)} onOpenPanel={openPanel} activeScreen={isWorkspace ? 'workspace' : 'analysis'} />
       <div className="workspace-shell">
         <header className="workspace-topbar">
-          <div><AppLink href="/">홈</AppLink><span>축제 분석</span></div>
-          <div><span className="workspace-demo">● 축제 운영 분석</span><button type="button" onClick={() => openPanel('guide')}>ⓘ 도움말</button>{user ? <><span>{user.name}님</span><button type="button" onClick={logout}>로그아웃</button></> : <><button type="button" className="scr02-login" onClick={() => navigate(authUrl('login'))}>로그인</button><button type="button" className="scr02-signup" onClick={() => navigate(authUrl('signup'))}>회원가입</button></>}</div>
+          <div><AppLink href="/">홈</AppLink><span>{isWorkspace ? '내 축제 작업실' : '축제 분석'}</span></div>
+          <div><span className="workspace-demo">● 축제 운영 분석</span><button type="button" onClick={() => isWorkspace ? navigate('/#usage-guide') : openPanel('guide')}>ⓘ 도움말</button>{user ? <><span>{user.name}님</span><button type="button" onClick={logout}>로그아웃</button></> : <><button type="button" className="scr02-login" onClick={() => navigate(authUrl('login'))}>로그인</button><button type="button" className="scr02-signup" onClick={() => navigate(authUrl('signup'))}>회원가입</button></>}</div>
         </header>
-        <main id="main" className="main-content"><AnalysisPage openRequest={openRequest} /></main>
+        <main id="main" className="main-content">{isWorkspace ? <WorkspacePage /> : <AnalysisPage openRequest={openRequest} />}</main>
       </div>
     </div>
   )

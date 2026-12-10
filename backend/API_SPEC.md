@@ -390,3 +390,24 @@ fetch(`${BASE}/api/auth/me`, { headers: { Authorization: `Bearer ${localStorage.
 ### 3. 상주 실제 공식문서 · 프로젝트 · Gap SQL 추가 (`09_insert_sangju_official_docs_and_gap.sql`)
 - 나라장터 상주 실제 공고/과업지시서 3건(`DOC_SJ_01~03`) + 상주 B2B 프로젝트(`PRJ_REAL_01`) + Gap 개선과제 4건(`ACT_SJ_01~04`)
 - `GET /api/projects/PRJ_REAL_01/compare`로 실제 나라장터 조항 ↔ 상주 방문객 후기 대조 확인 가능
+
+## 2026-12-10 추가: 선택한 과제·후기 근거로 초안 생성
+
+`POST /api/projects/{project_id}/actions/generate`의 기존 요청 형식을 유지하며 다음 두 필드를 함께 추가할 수 있습니다.
+
+```json
+{
+  "category_id": "CAT_PARKING",
+  "tag_ids": ["TAG_PARK_JAM"],
+  "review_ids": ["실제_후기_ID"],
+  "use_llm": false
+}
+```
+
+- `tag_ids`, `review_ids`: 둘 다 비어 있지 않은 문자열 배열. 각 최대 30개. `untagged`는 태그 미분류입니다.
+- 서버는 프로젝트의 축제·운영 항목·부정 감성·선택 태그에 모두 일치하는 후기만 조회합니다. 다른 범위의 후기나 근거 없는 태그가 섞이면 `422`로 거절하고 저장하지 않습니다.
+- 선택 모드의 프롬프트와 템플릿은 선택 후기만 근거로 사용합니다. 항목 전체 통계는 배경 정보로 구분합니다.
+- 응답의 `inputs.selected_tag_ids`, `inputs.selected_review_ids`로 적용 범위를 확인하고, `result.evidence_review_ids`로 결과 근거를 확인합니다.
+- 두 선택 필드를 생략한 기존 팀원 작업실의 요청은 기존 운영 항목 단위로 동작합니다.
+- React 작업실은 과제별 대표 후기 최대 3건을 전달합니다. 과제 연결과 초안 포함 선택은 별도이며, 연결·선택 정보는 사용자·프로젝트별 브라우저 저장소에 보관합니다.
+- 프로젝트 API의 서버 측 소유권 검사는 별도 보완 대상입니다. 화면의 사용자별 필터가 서버 권한 검사를 대체하지는 않습니다.

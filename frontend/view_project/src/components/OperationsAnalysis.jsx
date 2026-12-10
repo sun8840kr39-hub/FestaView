@@ -1,3 +1,4 @@
+import { BASKET_EVENT } from '../services/analysisBasket'
 import AppLink from '../utils/AppLink'
 import { useAuth } from '../services/auth'
 import React, { useEffect, useId, useRef, useState } from 'react'
@@ -52,7 +53,7 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
   const icon = (name, extra = '') => <svg className={`icon ${extra}`} aria-hidden="true"><use href={`#${id}-${name}`} /></svg>
 
   useEffect(() => {
-    try { localStorage.setItem(storageKey, JSON.stringify(saved)) } catch { /* 저장소가 차단되면 현재 화면에서만 유지됩니다. */ }
+    try { localStorage.setItem(storageKey, JSON.stringify(saved)); window.dispatchEvent(new Event(BASKET_EVENT)) } catch { /* 저장소가 차단되면 현재 화면에서만 유지됩니다. */ }
     onSavedChange?.(saved)
   }, [saved, onSavedChange, storageKey])
 
