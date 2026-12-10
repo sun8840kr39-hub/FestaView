@@ -4,7 +4,10 @@
 
 ## 폴더 구조
 - `backend/` — Flask REST API 서버 (`app.py`), MySQL 9테이블 SQL (`01~09`), API 명세서 (`API_SPEC.md`), 원클릭 시연 `.bat`, 샘플 `.hwpx`
-- `frontend/` — *(추후 프론트엔드 연동 시 추가)*
+- `frontend/` — HTML/CSS/JS 기반 프론트엔드 화면 (`workspace.html`: 내 축제 작업실 `SCR_04~05` 구현, 추가 화면 순차 반영)
+
+## 프론트엔드 빠른 확인
+- `frontend/workspace.html` 파일을 브라우저에서 직접 열거나, VS Code **Live Server**로 실행하여 화면을 확인할 수 있습니다.
 
 ## 백엔드 · DB 빠른 실행 (Windows)
 1. `backend/.env.example`을 복사해 `backend/.env` 생성 후 본인 `DB_PASSWORD` 입력
