@@ -1,12 +1,23 @@
-# Flask + MySQL 연결 테스트 (festival_review)
+# FestaView Backend — Flask + MySQL 8.0 (`festival_review`)
 
-> 전체 API 목록, 파라미터, 응답 예시는 **API_SPEC.md**에 있습니다. 프론트 팀에는 이 파일을 전달해 주세요.
-> 12/9 오후 업데이트: 회원가입·로그인 API와 AI 보완 초안 API를 추가했습니다. **먼저 Workbench에서 `mysql_final/08_alter_users_password.sql`을 실행**하고(users에 password_hash 컬럼 추가), `pip install -r requirements.txt`를 다시 실행한 뒤, `.env.example`에 새로 생긴 SECRET_KEY·ANTHROPIC_API_KEY 항목을 본인 `.env`에 옮겨 주세요.
-> 12/9 오전 업데이트: API 4개를 추가했습니다(축제 목록, 프로젝트 목록·생성, 공식문서 등록, 대조). flask-cors와 pypdf가 추가됐으니 `pip install -r requirements.txt`를 한 번 더 실행해 주세요.
+> 전체 API 목록, 파라미터, 응답 예시는 **[API_SPEC.md](./API_SPEC.md)**에 있습니다. 프론트 연동 시 이 파일을 참고해 주세요.
+> - **12/10 업데이트 (v1.2):**
+>   1. **상주 실제 공식문서·Gap SQL 추가:** `09_insert_sangju_official_docs_and_gap.sql` (나라장터 공고/과업지시서 3건, `PRJ_REAL_01`, Gap 개선과제 4건)
+>   2. **문서 업로드 확장 & 보안 강화:** `POST /api/projects/<id>/docs`에 **`.hwpx` 한글 파싱** + **개인정보(PII) 자동 마스킹** + **원본 파일 즉시 삭제** 적용
+>   3. **프로젝트 CRUD 완성 (`SCR_04` `⋮` 메뉴):** `PATCH /api/projects/<id>`(수정), `POST /api/projects/<id>/duplicate`(복제), `DELETE /api/projects/<id>`(삭제) 추가
+>   4. **감성 사전 점수화 근거 (`analysis/`):** KNU 5단계(`+2~-2`) 축제 도메인 감성 사전 90개 규칙 + 점수 합산 파이프라인 + 분류 근거 보고서 추가
+>   5. **팀원 원클릭 실행 `.bat` 3종:** `1_패키지설치_및_DB구축.bat` → `2_서버실행.bat` → `3_HWPX_업로드_시연.bat`
+> - **12/9 업데이트 (v1.1):** 회원가입·로그인(`08_alter_users_password.sql`), AI 보완 초안(Claude + Fallback), 축제·프로젝트·대조 API 추가
 
-## 준비물
+## 빠른 실행 (Windows 원클릭 추천)
+1. `.env.example`을 복사해 **`.env`** 파일을 만들고 `DB_PASSWORD=`에 본인 MySQL root 비밀번호 입력 (`SECRET_KEY=`도 임의 문자열 입력)
+2. **`1_패키지설치_및_DB구축.bat`** 더블클릭 → `requirements.txt` 설치 + `01~09 SQL` 자동 적재 (`festival_review` 9테이블 생성)
+3. **`2_서버실행.bat`** 더블클릭 → Flask 서버 실행 + 브라우저에 `/api/health`, `/api/projects/PRJ_REAL_01/compare` 자동 오픈
+4. **`3_HWPX_업로드_시연.bat`** 더블클릭 → `sample_docs/과업지시서_2027_상주곶감축제_TFS.hwpx` 업로드·PII 마스킹·원본 즉시 삭제·3개 항목 자동 분류 시연
+
+## 준비물 (수동 실행 시)
 - Python 3.10 이상
-- MySQL에 `mysql_final`의 01~06 SQL을 실행해 둔 상태
+- MySQL 8.0에 `01 → 02 → 03 → 04 → 06 → 08 → 09` SQL 실행 (`setup_db.py`로 자동 실행 가능)
 
 ## 1. 처음 한 번만: 설치 (Windows 명령 프롬프트 기준)
 1. 이 폴더(app.py가 있는 곳)를 탐색기로 연 다음, 주소창에 `cmd`를 입력하고 Enter를 누릅니다. 명령 프롬프트가 열립니다.
@@ -37,11 +48,12 @@ python app.py
 
 | 순서 | 주소 | 확인할 것 |
 |---|---|---|
-| ① | http://127.0.0.1:5000/api/health | reviews 667 |
-| ② | http://127.0.0.1:5000/api/festivals/FST_REAL_01/summary | 상주곶감축제: overall 235건, 4개 항목(주차·대기 줄·먹거리·부스) |
-| ③ | http://127.0.0.1:5000/api/festivals/FST_REAL_01/reviews?limit=10 | 후기 10건, total 235 |
-| ④ | http://127.0.0.1:5000/api/festivals/FST_REAL_01/reviews?category_id=CAT_FOOD&sentiment=부정&source=네이버 블로그 | total 39 |
-| ⑤ | http://127.0.0.1:5000/api/festivals/NOPE/summary | 404 오류 메시지 |
+| ① | http://127.0.0.1:5000/api/health | `reviews: 667`, `official_docs: 9`, `projects: 4`, `actions: 8` |
+| ② | http://127.0.0.1:5000/api/projects/PRJ_REAL_01/compare | 나라장터 실제 공고문 ↔ 상주곶감축제 후기 4대 항목 Gap 대조 |
+| ③ | http://127.0.0.1:5000/api/festivals/FST_REAL_01/summary | 상주곶감축제: overall 235건, 4개 항목(주차·대기 줄·먹거리·부스) |
+| ④ | http://127.0.0.1:5000/api/festivals/FST_REAL_01/reviews?limit=10 | 후기 10건, total 235 |
+| ⑤ | http://127.0.0.1:5000/api/festivals/FST_REAL_01/reviews?category_id=CAT_FOOD&sentiment=부정&source=네이버 블로그 | total 39 |
+| ⑥ | http://127.0.0.1:5000/api/festivals/NOPE/summary | 404 오류 메시지 |
 
 축제 ID: 가상 축제는 FST_DEMO_01~04, 상주 축제는 FST_REAL_01(곶감), FST_REAL_02(이야기), FST_REAL_03(모자)입니다.
 
