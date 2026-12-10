@@ -286,3 +286,10 @@
 .fv-operations .operations-basis-dialog h2 { font-size: var(--fs-heading); margin: 0 0 12px; }
 .fv-operations .operations-basis-dialog p { white-space: pre-line; font-size: var(--fs-body); line-height: 1.85; margin: 0 0 20px; }
 
+/* 방문 후기: 3개씩 숫자 페이지 이동 */
+.fv-operations .review-pagination { display: flex; justify-content: center; align-items: center; gap: 6px; padding: 16px 24px 20px; }
+.fv-operations .review-pagination button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #646A76; font: inherit; font-size: 12px; cursor: pointer; }
+.fv-operations .review-pagination button:hover:not(:disabled) { background: #F5F0FC; color: #7845C5; }
+.fv-operations .review-pagination button[aria-current=page] { background: #7845C5; color: #FFFFFF; }
+.fv-operations .review-pagination button:disabled { opacity: .35; cursor: default; }
+.fv-operations .review-pagination button:focus-visible { outline: 2px solid #7845C5; outline-offset: 2px; }

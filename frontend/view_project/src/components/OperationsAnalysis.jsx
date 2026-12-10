@@ -1,3 +1,5 @@
+import AppLink from '../utils/AppLink'
+import { useAuth } from '../services/auth'
 import React, { useEffect, useId, useRef, useState } from 'react'
 import defaults from '../data/operationsData'
 import './OperationsAnalysis.css'
@@ -6,9 +8,9 @@ const STORAGE_KEY = 'festaview-operations-savedIssues-v1'
 const keyOf = issue => `${issue.topicName}|${issue.name}`
 const format = (template, values) => String(template || '').replace(/\{(\w+)\}/g, (match, key) => key in values ? values[key] : match)
 
-function readSaved() {
+function readSaved(storageKey) {
   try {
-    const value = JSON.parse(localStorage.getItem(STORAGE_KEY))
+    const value = JSON.parse(localStorage.getItem(storageKey))
     return Array.isArray(value) ? value.filter(key => typeof key === 'string') : []
   } catch { return [] }
 }
@@ -20,12 +22,14 @@ function originalUrl(link) {
 }
 
 /** 운영 항목별 후기 분석 섹션. p는 식스샵의 property 객체와 같습니다. */
-export default function OperationsAnalysis({ data = defaults, onSelectionChange, onSavedChange, channel = '전체', onOpenEvidence }) {
+export default function OperationsAnalysis({ data = defaults, onSelectionChange, onSavedChange, channel = '전체', onOpenEvidence, storageKey = STORAGE_KEY }) {
+  const { user } = useAuth()
   const [topic, setTopic] = useState('all')
   const [issueKey, setIssueKey] = useState(null)
   const [sort, setSort] = useState('relevance')
+  const [reviewPagination, setReviewPagination] = useState({ context: '', page: 1 })
   const [expanded, setExpanded] = useState(false)
-  const [saved, setSaved] = useState(readSaved)
+  const [saved, setSaved] = useState(() => readSaved(storageKey))
   const [basisOpen, setBasisOpen] = useState(false)
   const dialogRef = useRef(null)
   const id = useId().replaceAll(':', '')
@@ -38,13 +42,19 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
   const currentKey = current ? keyOf(current) : null
   const currentTopic = p.topics.find(item => item.name === current?.topicName)
   const isSaved = currentKey !== null && saved.includes(currentKey)
-  const reviews = [...(current?.reviews || [])].filter(review => channel === '전체' || review.source === channel).map((review, rank) => ({ ...review, rank })).sort((a, b) => sort === 'recent' ? String(b.date).localeCompare(String(a.date)) : a.rank - b.rank)
+  const reviews = [...(current?.reviews || [])].filter(review => channel === '전체' || review.source === channel).map((review, rank) => ({ ...review, rank })).sort((a, b) => sort === 'recent' ? String(b.date).localeCompare(String(a.date)) : a.rank - b.rank).slice(0, user ? undefined : 10)
+  const reviewPageSize = 3
+  const reviewContext = JSON.stringify([currentKey, channel, sort])
+  const reviewPageCount = Math.ceil(reviews.length / reviewPageSize)
+  const reviewPage = reviewPagination.context === reviewContext ? Math.min(reviewPagination.page, Math.max(1, reviewPageCount)) : 1
+  const pageReviews = reviews.slice((reviewPage - 1) * reviewPageSize, reviewPage * reviewPageSize)
+  const goReviewPage = page => setReviewPagination({ context: reviewContext, page })
   const icon = (name, extra = '') => <svg className={`icon ${extra}`} aria-hidden="true"><use href={`#${id}-${name}`} /></svg>
 
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)) } catch { /* 저장소가 차단되면 현재 화면에서만 유지됩니다. */ }
+    try { localStorage.setItem(storageKey, JSON.stringify(saved)) } catch { /* 저장소가 차단되면 현재 화면에서만 유지됩니다. */ }
     onSavedChange?.(saved)
-  }, [saved, onSavedChange])
+  }, [saved, onSavedChange, storageKey])
 
   useEffect(() => {
     onSelectionChange?.({ topic: activeTopic, issue: currentKey })
@@ -106,7 +116,7 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
                       <span className="chart-name">{item.name}{['대기 줄', '주차'].includes(item.name) && <span className="scr02-risk">안전·혼잡 주의</span>}</span>
                       <span className="bar-track" aria-hidden="true"><span className="bar-negative" style={{ width: `${item.negativeRatio}%` }} /><span className="bar-positive" style={{ width: `${100 - item.negativeRatio}%` }} /></span>
                       <span className="chart-percent">{item.negativeRatio}%<small>{item.negativeCount}/{item.mentionCount}건</small></span>
-                      <span className="chart-tooltip" aria-hidden="true">{item.name} 언급 {item.mentionCount}건 중 부정 {item.negativeCount}건 · {item.negativeRatio}%<br />전체 채널 목업 집계 · 비율 반올림 표시</span>
+                      <span className="chart-tooltip" aria-hidden="true">{item.name} 언급 {item.mentionCount}건 중 부정 {item.negativeCount}건 · {item.negativeRatio}%<br />전체 채널 기준 · 비율 반올림 표시</span>
                     </button>)}
                   </div>
                   <p className="chart-note">{p.chartNote}</p>
@@ -125,12 +135,17 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
               </div>
               <aside className="evidence-panel" aria-label={p.evidenceTitle}>
                 <div className="evidence-heading"><div className="evidence-title-row"><h3>{p.evidenceTitle}</h3><span className="evidence-label">{icon('quote')}{p.evidenceBadge}</span></div><div className="selected-problem"><span className="category-label">{current?.topicName || ''}</span><strong>{current?.name || ''}</strong></div><p className="evidence-description">{current && format(p.evidenceDescriptionFormat, { topic: current.topicName, mentions: currentTopic?.mentionCount ?? '', negative: current.negativeCount })}</p></div>
-                <div className="evidence-toolbar"><p>{p.reviewCountLabel} <strong>{reviews.length}문장</strong></p><select className="sort-select" aria-label="후기 정렬" value={sort} onChange={event => setSort(event.target.value)}><option value="relevance">{p.sortRelevanceLabel}</option><option value="recent">{p.sortRecentLabel}</option></select></div>
-                <div className="review-list" aria-live="polite"><div className="review-group">{reviews.map(review => <article className="review" key={review.rank}>
+                <div className="evidence-toolbar"><p>{p.reviewCountLabel} <strong>{reviews.length}문장</strong>{reviews.length > 0 && <span> · {reviewPage}/{reviewPageCount} 페이지</span>}</p><select className="sort-select" aria-label="후기 정렬" value={sort} onChange={event => setSort(event.target.value)}><option value="relevance">{p.sortRelevanceLabel}</option><option value="recent">{p.sortRecentLabel}</option></select></div>
+                <div className="review-list" aria-live="polite"><div className="review-group">{pageReviews.map(review => <article className="review" key={review.rank}>
                   <div className="review-meta"><div className="source">{review.source}<span className="source-id">{review.sourceId}</span></div><span className="sentiment">{p.negativeBadgeLabel}</span></div>
                   <blockquote>{review.textBefore}{review.highlight && <mark>{review.highlight}</mark>}{review.textAfter}</blockquote>
-                  <div className="review-footer"><span>{review.date}</span>{originalUrl(review.link) && <a className="review-original" href={originalUrl(review.link)} target="_blank" rel="noopener noreferrer">{p.originalLabel}{icon('external')}</a>}</div>
-                </article>)}</div>{!reviews.length && <p className="scr02-note">선택한 채널의 대표 근거 표본이 없습니다. 다른 채널을 선택해 주세요.</p>}</div>
+                  <div className="review-footer"><span>{review.date}</span>{originalUrl(review.link) && <AppLink className="review-original" href={originalUrl(review.link)} target="_blank" rel="noopener noreferrer">{p.originalLabel}{icon('external')}</AppLink>}</div>
+                </article>)}</div>{!reviews.length && <p className="scr02-note">선택한 채널의 후기가 없습니다. 다른 채널을 선택해 주세요.</p>}</div>
+                {reviewPageCount > 1 && <nav className="review-pagination" aria-label="방문 후기 페이지">
+                  <button type="button" aria-label="이전 후기 페이지" disabled={reviewPage === 1} onClick={() => goReviewPage(reviewPage - 1)}>‹</button>
+                  {Array.from({ length: reviewPageCount }, (_, index) => index + 1).map(page => <button type="button" key={page} aria-label={`후기 ${page}페이지`} aria-current={reviewPage === page ? 'page' : undefined} onClick={() => goReviewPage(page)}>{page}</button>)}
+                  <button type="button" aria-label="다음 후기 페이지" disabled={reviewPage === reviewPageCount} onClick={() => goReviewPage(reviewPage + 1)}>›</button>
+                </nav>}
                 <div className="save-section"><button type="button" className="scr02-evidence-link" disabled={!current} onClick={() => onOpenEvidence?.({ topic: current.topicName, tag: current.name, channel })}>후기 근거 전체 보기(필터·원문) →</button><p className="save-context"><span>{p.saveContextLabel}</span><strong>{current && `${current.topicName} · ${current.name}`}</strong></p><button type="button" className={`button primary save-button${isSaved ? ' saved' : ''}`} disabled={!current} aria-pressed={isSaved} onClick={toggleSaved}>{icon('plus','icon-add')}{icon('check','icon-saved')}<span>{isSaved ? p.savedLabel : p.saveLabel}</span></button><p className="save-disclaimer">{isSaved ? p.savedNote : p.saveNote}</p></div>
               </aside>
             </div>
@@ -144,6 +159,8 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
     </div>
   )
 }
+
+
 
 
 

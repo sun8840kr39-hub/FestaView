@@ -1,10 +1,11 @@
+import AppLink from '../utils/AppLink'
 import { authUrl } from '../utils/authNavigation'
 import { useId } from 'react'
 import defaults from '../data/homeWorkspaceCtaData'
 import './HomeWorkspaceCta.css'
 
 function CtaLink({ href, className, children }) {
-  return href ? <a className={className} href={href}>{children}</a> : <button className={className} type="button" disabled title="연결 준비 중">{children}</button>
+  return href ? <AppLink className={className} href={href}>{children}</AppLink> : <button className={className} type="button" disabled title="연결 준비 중">{children}</button>
 }
 
 export default function HomeWorkspaceCta({ data = defaults }) {
@@ -22,7 +23,7 @@ export default function HomeWorkspaceCta({ data = defaults }) {
             {data.primaryButtonText}
             {data.showArrowIcon && <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>}
           </CtaLink>}
-          {data.showSecondaryButton && data.secondaryButtonText && <CtaLink className="button button-secondary" href={data.secondaryButtonLink?.value}>{data.secondaryButtonText}</CtaLink>}
+          {data.showSecondaryButton && data.secondaryButtonText && <CtaLink className="button button-secondary" href={data.secondaryButtonLink?.value || '/?screen=SCR_08'}>{data.secondaryButtonText}</CtaLink>}
         </div>
       </div>
       {data.showPlan && <div className="cta-plan">
@@ -32,3 +33,4 @@ export default function HomeWorkspaceCta({ data = defaults }) {
     </section>
   </div></div>
 }
+

@@ -66,14 +66,14 @@
   .fv-pricing-plans .plans-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 16px;
+    gap: 20px;
     align-items: stretch;
   }
   .fv-pricing-plans .plan-card {
     position: relative;
     display: flex;
     flex-direction: column;
-    padding: 28px 24px 26px;
+    padding: 34px 28px 28px;
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
     background: var(--card-bg);
@@ -82,7 +82,7 @@
   .fv-pricing-plans .plan-badge {
     position: absolute;
     top: -13px;
-    left: 24px;
+    left: 28px;
     padding: 3px 12px;
     background: var(--primary);
     color: var(--on-primary);
@@ -91,7 +91,7 @@
     line-height: 20px;
   }
 
-  .fv-pricing-plans .plan-heading { min-height: 96px; }
+  .fv-pricing-plans .plan-heading { min-height: 100px; }
   .fv-pricing-plans .plan-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
   .fv-pricing-plans .plan-title {
     font-family: var(--font-family-heading);
@@ -105,12 +105,12 @@
   .fv-pricing-plans .featured .plan-icon { color: var(--primary); }
   .fv-pricing-plans .plan-audience { max-width: 220px; color: var(--body); font-size: 13px; line-height: 1.65; white-space: pre-line; word-break: keep-all; }
 
-  .fv-pricing-plans .plan-price { min-height: 83px; }
+  .fv-pricing-plans .plan-price { min-height: 108px; }
   .fv-pricing-plans .price {
     display: block;
     font-family: var(--font-family-heading);
     font-weight: var(--font-weight-heading);
-    font-size: 27px;
+    font-size: clamp(30px, 2.1vw, 38px);
     line-height: 1.4;
     letter-spacing: -1px;
     color: var(--title);
@@ -118,7 +118,7 @@
   .fv-pricing-plans .featured .price { color: var(--primary); }
   .fv-pricing-plans .price-note { margin-top: 5px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 
-  .fv-pricing-plans .plan-description { min-height: 70px; color: var(--body); font-size: 14px; line-height: 1.7; white-space: pre-line; word-break: keep-all; }
+  .fv-pricing-plans .plan-description { min-height: 88px; color: var(--body); font-size: 14px; line-height: 1.7; white-space: pre-line; word-break: keep-all; }
   .fv-pricing-plans .plan-button { width: 100%; }
 
   .fv-pricing-plans .plan-features { flex: 1; margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--border); }
@@ -131,11 +131,11 @@
   .fv-pricing-plans .plans-note svg { margin-top: 3px; }
 
   /* 태블릿 */
-  @media (min-width: 768px) and (max-width: 1024px) {
+  @media (min-width: 768px) and (max-width: 1199px) {
     .fv-pricing-plans .plans-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
     .fv-pricing-plans .plan-card { padding: 28px; }
     .fv-pricing-plans .plan-heading { min-height: 88px; }
-    .fv-pricing-plans .plan-description { min-height: 58px; }
+    .fv-pricing-plans .plan-description { min-height: 96px; }
     .fv-pricing-plans .plan-audience { max-width: none; }
   }
 
@@ -150,7 +150,7 @@
     .fv-pricing-plans .plan-title { font-size: 22px; }
     .fv-pricing-plans .plan-audience { max-width: none; font-size: 14px; }
     .fv-pricing-plans .plan-price { min-height: 0; margin-bottom: 18px; }
-    .fv-pricing-plans .price { font-size: 28px; }
+    .fv-pricing-plans .price { font-size: 34px; }
     .fv-pricing-plans .plan-description { min-height: 0; margin-bottom: 22px; }
     .fv-pricing-plans .plan-features { margin-top: 22px; padding-top: 20px; }
     .fv-pricing-plans .feature-list { gap: 10px; }
@@ -164,3 +164,18 @@
 .fv-pricing-plans .plans-section .feature-label { margin-bottom: 13px; }
 .fv-pricing-plans .plans-section .price-note { margin-top: 5px; }
 @media(max-width:767px) { .fv-pricing-plans .plans-section .plan-description { margin-bottom:22px; } .fv-pricing-plans .plans-section .plans-note { margin-top:20px; } }
+
+/* Keep card content aligned while allowing narrow screens to wrap naturally. */
+.fv-pricing-plans .price { font-weight: 750; word-break: keep-all; }
+.fv-pricing-plans .plan-card { min-width: 0; }
+.fv-pricing-plans .plans-section .price-note { margin-top: 10px; line-height: 1.6; }
+.fv-pricing-plans .plan-audience { max-width: none; }
+@media (min-width: 768px) and (max-width: 1199px) {
+  .fv-pricing-plans .price { font-size: 36px; }
+  .fv-pricing-plans .plan-price { min-height: 108px; }
+  .fv-pricing-plans .plan-description { min-height: 88px; }
+}
+@media (max-width: 767px) {
+  .fv-pricing-plans .plan-badge { left: 25px; }
+  .fv-pricing-plans .plan-card { padding-top: 32px; }
+}

@@ -21,7 +21,7 @@
 .account-avatar { display: grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%; background: #eef0f4; color: #646a76; font-size: 12px; }
 .sidebar-account strong { display: block; font-size: 12px; font-weight: 500; }
 .sidebar-account small { display: block; margin-top: 3px; color: #8a909b; font-size: 10px; }
-.is-collapsed .sidebar-label { display: none; }
+.is-collapsed .sidebar-label { max-width: 0; opacity: 0; visibility: hidden; pointer-events: none; }
 .is-collapsed .sidebar-brand { padding: 0; justify-content: center; }
 .is-collapsed .sidebar-scroll { padding-left: 8px; padding-right: 8px; }
 .is-collapsed .sidebar .menu-button { justify-content: center; padding: 12px 0; }
@@ -38,3 +38,21 @@
 .sidebar .brand-link { display: flex; align-items: center; gap: 0; text-decoration: none; white-space: nowrap; font-family: 'Pretendard', sans-serif; font-size: 22px; font-weight: 600; color: #302044; }
 .sidebar .brand-symbol { display: block; width: 52px; height: 52px; object-fit: contain; flex-shrink: 0; margin-right: -6px; color: #7845c5; }
 .sidebar .brand-link .sidebar-label { position: relative; top: 7px; font-family: 'Pretendard', sans-serif; font-size: 26px; font-weight: 600; letter-spacing: -1px; line-height: 1; color: #302044; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  .app-layout { transition: grid-template-columns 240ms cubic-bezier(.2,.8,.2,1); }
+  .sidebar-label { display: block; max-width: 180px; overflow: hidden; white-space: nowrap; opacity: 1; transition: max-width 240ms ease, opacity 160ms ease, visibility 240ms; }
+  .sidebar-brand, .sidebar-scroll, .sidebar .menu-button, .sidebar-account { transition: padding 240ms ease, gap 240ms ease; }
+  .scr02-sheet[open] { animation: fv-sheet-in 260ms cubic-bezier(.2,.8,.2,1) both; }
+  .scr02-sheet[open]::backdrop { animation: fv-backdrop-in 220ms ease both; }
+  .scr02-sheet[open].is-closing { animation: fv-sheet-out 220ms ease-in both; pointer-events: none; }
+  .scr02-sheet[open].is-closing::backdrop { animation: fv-backdrop-out 220ms ease both; }
+}
+@keyframes fv-sheet-in { from { transform: translateX(100%); opacity: .6; } to { transform: translateX(0); opacity: 1; } }
+@keyframes fv-sheet-out { from { transform: translateX(0); opacity: 1; } to { transform: translateX(100%); opacity: .6; } }
+@keyframes fv-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fv-backdrop-out { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}

@@ -1,52 +1,77 @@
-import { useId, useState } from 'react'
+import AppLink from '../utils/AppLink'
+import { useEffect, useId, useState } from 'react'
 import defaults from '../data/homePreviewData'
 import icons from '../data/homePreviewIcons'
+import { getApi } from '../services/api'
 import './HomeAnalysisPreview.css'
 
 const number = (value, digits = 0) => Number(value).toLocaleString('ko-KR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
-function Icon({ name, size = '' }) {
-  // 아이콘 경로는 함께 제공된 고정 SVG 파일에서만 가져옵니다.
-  return <svg className={`icon ${size}`} viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: icons[name] || icons.chart }} />
-}
-
+function Icon({ name, size = '' }) { return <svg className={`icon ${size}`} viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: icons[name] || icons.chart }} /> }
+const categoryIcons = { CAT_PARKING: 'car', CAT_WAIT: 'users', CAT_FOOD: 'food', CAT_BOOTH: 'pin' }
 export default function HomeAnalysisPreview({ data = defaults }) {
   const id = useId()
-  const [selected, setSelected] = useState(0)
+  const [data_type, setDataType] = useState('실제')
+  const [festivals, setFestivals] = useState([])
+  const [festival_id, setFestivalId] = useState('')
+  const [result, setResult] = useState(null)
+  const [review, setReview] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [retry, setRetry] = useState(0)
   const [notice, setNotice] = useState('')
-  const dataset = data.datasets[selected]
-  const evidence = () => {
-    if (data.evidenceLink?.value) window.location.assign(data.evidenceLink.value)
-    else setNotice(data.evidenceEmptyMessage)
-  }
-  return (
-    <div className="fv-home-preview" id="analysis-preview">
-      <div className="analysis-wrap"><div className="container">
-        <section aria-labelledby={`${id}-title`}>
-          <div className="section-heading"><div><h2 id={`${id}-title`}>{data.sectionTitle}</h2><p>{data.sectionDescription}</p></div><span className="section-aside"><Icon name="chart" size="sm" />{data.asideText}</span></div>
-          <div className="preview-shell">
-            <div className="filter-bar">
-              <fieldset className="dataset-field"><legend className="field-label">{data.datasetFieldLabel}</legend><div className="dataset-switch">{data.datasets.map((item, index) => <label className="dataset-option" key={item.optionLabel}><input type="radio" name={`${id}-dataset`} value={index} checked={index === selected} onChange={() => { setSelected(index); setNotice('') }} /><span>{item.optionLabel}</span></label>)}</div></fieldset>
-              <div><label htmlFor={`${id}-festival`} className="field-label">{data.festivalFieldLabel}</label><div className="select-wrap"><select id={`${id}-festival`} aria-describedby={`${id}-scope`} key={`festival-${selected}`} defaultValue="current"><option value="current">{dataset.festivalLabel}</option><option disabled>{data.festivalPendingLabel}</option></select><Icon name="down" /></div></div>
-              <div><label htmlFor={`${id}-year`} className="field-label">{data.yearFieldLabel}</label><div className="select-wrap"><select id={`${id}-year`} aria-describedby={`${id}-scope`} key={`year-${selected}`} defaultValue="current"><option value="current">{dataset.yearLabel}</option><option disabled>{data.yearPendingLabel}</option></select><Icon name="down" /></div></div>
-            </div>
-            <div className="data-scope" aria-live="polite" aria-atomic="true"><span className="badge badge-purple">{dataset.badgeText}</span><p id={`${id}-scope`}>{dataset.scopeNote}</p></div>
-            <div className="metrics" role="group" aria-label={data.sectionTitle}>
-              {[[data.reviewsLabel, dataset.reviewCount, '건', data.reviewsCaption], [data.sentencesLabel, dataset.sentenceCount, '문장', data.sentencesCaption], [data.negativeLabel, dataset.negativeRate, '%', data.negativeCaption]].map(([label, value, unit, caption], index) => <div className={`metric${index === 2 ? ' metric-negative' : ''}`} key={label}><p className="metric-label">{label}</p><div className="metric-bottom"><strong className="metric-value">{number(value, index === 2 ? 1 : 0)}<span className="unit">{unit}</span></strong><span className="metric-caption">{caption}</span></div></div>)}
-            </div>
-            <div className="operation-grid">{dataset.operations.map(item => <article className="operation-card" key={item.title}>
-              <div className="operation-top"><div className="operation-title"><Icon name={item.icon} /><h3>{item.title}</h3></div>{item.badgeText && <span className={`badge badge-${item.badgeStyle}`}>{item.badgeText}</span>}</div>
-              <div className="operation-rate"><strong className="rate-number">{number(item.rate, 1)}<small>%</small></strong><span className="rate-label">{data.rateLabel}</span></div>
-              <div className="rate-track"><div className="rate-fill" style={{ width: `${item.rate}%` }} /></div>
-              <p className="operation-count">부정 {number(item.negativeCount)}문장 · 전체 {number(item.totalCount)}문장</p>
-              <button type="button" className="operation-link" onClick={evidence}><span>{data.operationLinkLabel}</span><Icon name="chevron" size="xs" /></button>
-            </article>)}</div>
-            <div className="evidence-peek"><Icon name="quote" /><div className="evidence-peek-copy"><p className="evidence-peek-label">{dataset.peekLabel}</p><p className="evidence-peek-text">{dataset.peekText}</p></div><button type="button" className="text-link" onClick={evidence}>{data.peekLinkLabel}<Icon name="chevron" size="xs" /></button></div>
-            <div className="preview-footer"><p className="analysis-caution"><Icon name="info" size="xs" /><span>{data.cautionLine1}<br />{data.cautionLine2}</span></p><div className="preview-actions"><button type="button" className="button button-secondary" onClick={evidence}><Icon name="document" size="sm" />{data.evidenceButtonLabel}</button><a className="button button-primary" href={data.detailLink?.value || '?screen=SCR_02'}>{data.detailButtonLabel}<Icon name="arrow" size="sm" /></a></div></div>
-            <p className="sr-only" role="status">{dataset.optionLabel}</p>
-          </div>
-          {notice && <div className="data-scope" role="status"><span>{notice}</span><button type="button" className="text-link" onClick={() => setNotice('')} aria-label="안내 닫기">닫기</button></div>}
-        </section>
-      </div></div>
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoading(true); setError('')
+    getApi('/festivals', controller.signal).then(body => {
+      setFestivals(body.data)
+      setFestivalId(body.data.find(item => item.data_type === '실제')?.festival_id || body.data[0]?.festival_id || '')
+      if (!body.data.length) setLoading(false)
+    }).catch(e => { if(e.name !== 'AbortError') { setError(e.message); setLoading(false) } })
+    return () => controller.abort()
+  }, [retry])
+  useEffect(() => {
+    if (!festival_id) return
+    const controller = new AbortController()
+    setResult(null); setReview(null); setLoading(true); setError('')
+    getApi(`/festivals/${encodeURIComponent(festival_id)}/summary`, controller.signal).then(body => { setResult(body); setLoading(false) }).catch(e => { if(e.name !== 'AbortError') { setError(e.message); setLoading(false) } })
+    getApi(`/festivals/${encodeURIComponent(festival_id)}/reviews?sentiment=${encodeURIComponent('부정')}&limit=1`, controller.signal).then(body => setReview(body.data[0] || null)).catch(() => {})
+    return () => controller.abort()
+  }, [festival_id, retry])
+  const festival = festivals.find(item => item.festival_id === festival_id)
+  const available = festivals.filter(item => item.data_type === data_type)
+  const changeType = value => { setDataType(value); setNotice(''); setResult(null); setFestivalId(festivals.find(item => item.data_type === value)?.festival_id || '') }
+  const evidence = () => setNotice('후기 상세 보기는 준비 중입니다.')
+  return <div className="fv-home-preview" id="analysis-preview"><div className="analysis-wrap"><div className="container"><section aria-labelledby={`${id}-title`}>
+    <div className="section-heading"><div><h2 id={`${id}-title`}>{data.sectionTitle}</h2><p>{data.sectionDescription}</p></div><span className="section-aside"><Icon name="chart" size="sm" />{data.asideText}</span></div>
+    <div className="preview-shell" aria-busy={loading}>
+      <div className="filter-bar">
+        <fieldset className="dataset-field"><legend className="field-label">데이터 구분</legend><div className="dataset-switch">{['실제','가상'].map(value => <label className="dataset-option" key={value}><input type="radio" name={`${id}-type`} checked={data_type === value} onChange={() => changeType(value)} disabled={!festivals.length} /><span>{value === '실제' ? '실제 데이터' : '가상 축제 데모'}</span></label>)}</div></fieldset>
+        <div><label className="field-label" htmlFor={`${id}-festival`}>축제 선택</label><div className="select-wrap"><select id={`${id}-festival`} value={festival_id} disabled={!available.length} onChange={event => { setFestivalId(event.target.value); setNotice('') }}>{available.length ? available.map(item => <option key={item.festival_id} value={item.festival_id}>{item.name}</option>) : <option value="">선택 가능한 축제 없음</option>}</select><Icon name="down" /></div></div>
+        <div><label className="field-label" htmlFor={`${id}-year`}>수집 연도</label><div className="select-wrap"><select id={`${id}-year`} disabled value="all"><option value="all">{festival?.years_covered || '전체 수집 기간'}</option></select><Icon name="down" /></div></div>
+      </div>
+      <div className="data-scope"><span className="badge badge-purple">{data_type} 데이터</span><p>{festival ? `${festival.name} · ${festival.analysis_period || '전체 수집 기간'} · 전체 기간` : '축제 목록을 확인하고 있습니다.'}</p></div>
+      {loading && <p className="data-scope" role="status">자료를 불러오는 중입니다.</p>}
+      {error && <div className="data-scope" role="alert">{error}<button className="text-link" type="button" onClick={() => setRetry(value => value + 1)}>다시 시도</button></div>}
+      {!loading && !error && !festival && <p className="data-scope">등록된 축제가 없습니다.</p>}
+      {result && <>
+        <div className="metrics" role="group" aria-label="분석 자료 현황">
+          <div className="metric"><p className="metric-label">분석 문장 수</p><div className="metric-bottom"><strong className="metric-value">{number(result.overall.total)}<span className="unit">문장</span></strong><span className="metric-caption">선택 축제 전체 기간</span></div></div>
+          <div className="metric"><p className="metric-label">공식 문서 등록 수</p><div className="metric-bottom"><strong className="metric-value">{number(festival?.official_doc_count || 0)}<span className="unit">건</span></strong></div></div>
+          <div className="metric metric-negative"><p className="metric-label">전체 부정 문장 비율</p><div className="metric-bottom"><strong className="metric-value">{number(result.overall.negative_pct,1)}<span className="unit">%</span></strong><span className="metric-caption">전체 {number(result.overall.total)}문장 중 {number(result.overall.negative)}문장</span></div></div>
+        </div>
+        <div className="operation-grid">{[...result.categories].sort((a,b) => b.negative_pct-a.negative_pct).map(item => <article className="operation-card" key={item.category_id}>
+          <div className="operation-top"><div className="operation-title"><Icon name={categoryIcons[item.category_id]} /><h3>{item.category_name}</h3></div>{['CAT_WAIT','CAT_PARKING'].includes(item.category_id) && <span className="badge badge-warning">안전·혼잡</span>}</div>
+          <div className="operation-rate"><strong className="rate-number">{number(item.negative_pct,1)}<small>%</small></strong><span className="rate-label">부정 문장 비율</span></div>
+          <div className="rate-track" title={`전체 ${item.total}문장 중 부정 ${item.negative}문장 (${item.negative_pct}%)`}><div className="rate-fill" style={{width:`${item.negative_pct}%`}} /></div>
+          <p className="operation-count">부정 {number(item.negative)}문장 · 전체 {number(item.total)}문장</p>
+          <button className="operation-link" type="button" onClick={evidence}><span>후기 근거 보기</span><Icon name="chevron" size="xs" /></button>
+        </article>)}</div>
+        <div className="evidence-peek"><Icon name="quote" /><div className="evidence-peek-copy"><p className="evidence-peek-label">{review ? `${review.source} · ${review.tag_name || '태그 미분류'}` : '후기 근거 미리보기'}</p><p className="evidence-peek-text">{review?.content || '표시할 부정 후기 미리보기가 없습니다.'}</p></div></div>
+        <div className="preview-footer"><p className="analysis-caution"><Icon name="info" size="xs" /><span>{data.cautionLine1}<br />{data.cautionLine2}</span></p><AppLink className="button button-primary" href={`?screen=SCR_02&festival_id=${encodeURIComponent(festival_id)}`}>상세 분석 보기<Icon name="arrow" size="sm" /></AppLink></div>
+      </>}
     </div>
-  )
+    {notice && <p className="data-scope" role="status">{notice}</p>}
+  </section></div></div></div>
 }
+
+

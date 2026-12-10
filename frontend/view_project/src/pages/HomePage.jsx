@@ -1,4 +1,3 @@
-import HomeHeader from '../components/HomeHeader'
 import HomeHero from '../components/HomeHero'
 import HomeAnalysisPreview from '../components/HomeAnalysisPreview'
 import HomeFeatures from '../components/HomeFeatures'
@@ -10,7 +9,6 @@ import './HomePage.css'
 export default function HomePage() {
   return (
     <>
-      <HomeHeader />
     <main className="fv-home-page">
       <div className="fv-home-container">
         <HomeHero data={{ ...homeHeroData, primaryLink: { ...homeHeroData.primaryLink, value: '#analysis-preview' } }} />

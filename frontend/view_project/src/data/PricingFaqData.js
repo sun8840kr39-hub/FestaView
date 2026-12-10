@@ -5,7 +5,7 @@ export default {
     {
       "question": "무료로 어떤 내용을 볼 수 있나요?",
       "answer": "공개 축제 분석 화면을 살펴볼 수 있으며, 비로그인 상태에서는 후기 근거를 최대 10건까지 확인할 수 있습니다.",
-      "isOpen": true
+      "isOpen": false
     },
     {
       "question": "축제 한 건만 이용할 수 있나요?",
@@ -70,3 +70,4 @@ export default {
   "paddingLeftMobile": 0,
   "paddingRightMobile": 0
 }
+

@@ -36,11 +36,11 @@ export default {
       "name": "프로젝트 이용",
       "icon": "folder",
       "isFeatured": true,
-      "badge": "행사 단위 이용",
-      "audience": "한 건의 축제를 준비하는\n기획자·대행사",
+      "badge": "행사 한 건 이용",
+      "audience": "한 건의 축제·입찰 사업을\n준비하는 팀",
       "price": "행사 건별 이용",
-      "priceNote": "요금 및 제공 범위 별도 안내",
-      "description": "하나의 프로젝트에 자료와\n분석 근거를 모으세요.",
+      "priceNote": "대상 행사·이용 기간에 따라 안내",
+      "description": "한 행사의 제안 준비부터\n운영계획 검토와 결과보고까지 활용하세요.",
       "buttonLabel": "프로젝트 이용 문의",
       "buttonLink": {
         "id": null,
@@ -53,16 +53,16 @@ export default {
       "featureLabel": "활용 내용",
       "features": [
         {
-          "feature": "축제 프로젝트 생성"
+          "feature": "대상 행사 자료·후기 근거 정리"
         },
         {
-          "feature": "공식 자료 등록"
+          "feature": "공식 문서와 방문 후기 대조"
         },
         {
-          "feature": "문서·후기 대조"
+          "feature": "안전·혼잡 관련 운영 이슈 확인"
         },
         {
-          "feature": "개선 과제 정리와 AI 보완 초안"
+          "feature": "개선 과제·AI 보완 초안 작성"
         }
       ]
     },
@@ -70,12 +70,12 @@ export default {
       "name": "정기 구독",
       "icon": "grid",
       "isFeatured": false,
-      "badge": "",
-      "audience": "여러 축제를 지속적으로\n운영하는 대행사",
-      "price": "정기 이용",
-      "priceNote": "요금 및 제공 범위 별도 안내",
-      "description": "반복되는 분석과 기획 문서\n작업에 활용하세요.",
-      "buttonLabel": "정기 이용 문의",
+      "badge": "여러 행사 정기 이용",
+      "audience": "여러 축제 사업을 지속적으로\n수행하는 팀",
+      "price": "정기 구독",
+      "priceNote": "프로젝트 규모·구독 기간에 따라 안내",
+      "description": "여러 행사의 자료와 분석 근거를\n프로젝트별로 관리하고 반복 업무에 활용하세요.",
+      "buttonLabel": "정기 구독 문의",
       "buttonLink": {
         "id": null,
         "type": "",
@@ -87,13 +87,16 @@ export default {
       "featureLabel": "활용 내용",
       "features": [
         {
-          "feature": "복수 축제 프로젝트 활용"
+          "feature": "여러 행사의 자료·후기 근거 관리"
         },
         {
-          "feature": "프로젝트별 자료와 근거 정리"
+          "feature": "프로젝트별 문서·후기 대조"
         },
         {
-          "feature": "입찰 제안·운영계획·사후평가 준비"
+          "feature": "행사별 운영 이슈·개선 과제 정리"
+        },
+        {
+          "feature": "제안서·운영계획·결과보고 작성 지원"
         }
       ]
     },
@@ -133,7 +136,7 @@ export default {
     }
   ],
   "showNote": true,
-  "noteText": "유료 이용 카드의 내용은 활용 방향이며, 세부 요금과 제공 범위는 별도 협의합니다.",
+  "noteText": "프로젝트 수, 이용 기간, 문서 등록량 및 AI 생성 횟수는 이용 방식에 따라 별도 안내합니다.",
   "primaryColor": "#7845C5FF",
   "primaryHoverColor": "#6635AFFF",
   "onPrimaryColor": "#FFFFFFFF",

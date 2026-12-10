@@ -39,3 +39,4 @@
 .auth-return { display: block; text-align: center; margin-top: 22px; color: #646A76; font-size: 12px; }
 .fv-auth-page :focus-visible { outline: 2px solid #7845C5; outline-offset: 3px; }
 @media(max-width:480px) { .fv-auth-page { padding-top: 68px; } .auth-card { padding: 26px 22px; } .auth-home { left: 20px; } }
+.auth-submit:disabled { opacity: .65; cursor: wait; }

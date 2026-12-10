@@ -1,3 +1,4 @@
+import AppLink from '../utils/AppLink'
 import { useState } from 'react'
 import defaults from '../data/pricingPlansData'
 import './PricingPlans.css'
@@ -25,7 +26,7 @@ export default function PricingPlans({ data = defaults, onInquiry }) {
       <div className="plan-heading"><div className="plan-title-row"><h3 className="plan-title">{plan.name}</h3><PlanIcon name={plan.icon} /></div><p className="plan-audience">{plan.audience}</p></div>
       <div className="plan-price"><strong className="price">{plan.price}</strong>{plan.priceNote && <p className="price-note">{plan.priceNote}</p>}</div>
       <p className="plan-description">{plan.description}</p>
-      {plan.buttonLink?.value ? <a className={`button button-${plan.buttonStyle} plan-button`} href={plan.buttonLink.value}>{plan.buttonLabel}{plan.showArrow && <Arrow />}</a> : <button className={`button button-${plan.buttonStyle} plan-button`} type="button" onClick={() => inquire(plan)}>{plan.buttonLabel}{plan.showArrow && <Arrow />}</button>}
+      {plan.buttonLink?.value ? <AppLink className={`button button-${plan.buttonStyle} plan-button`} href={plan.buttonLink.value}>{plan.buttonLabel}{plan.showArrow && <Arrow />}</AppLink> : <button className={`button button-${plan.buttonStyle} plan-button`} type="button" onClick={() => inquire(plan)}>{plan.buttonLabel}{plan.showArrow && <Arrow />}</button>}
       <div className="plan-features"><p className="feature-label">{plan.featureLabel}</p><ul className="feature-list">{plan.features.map(item => <li key={item.feature}><svg className="check" viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg><span>{item.feature}</span></li>)}</ul></div>
     </article>)}</div>
     {data.showNote && <p className="plans-note"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><path d="M10 9v5m0-8v1" /></svg><span>{data.noteText}</span></p>}

@@ -1,3 +1,7 @@
+import { useLocation, useNavigate } from 'react-router'
+import HomeHeader from './components/HomeHeader'
+import AppLink from './utils/AppLink'
+import { initializeAuth, useAuth, logout } from './services/auth'
 import React, { useEffect, useState } from 'react'
 import Sidebar from './components/Sidebar.jsx'
 import HomePage from './pages/HomePage.jsx'
@@ -10,6 +14,10 @@ import AuthPage from './pages/AuthPage'
 import { authUrl } from './utils/authNavigation'
 
 const App = () => {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { user, status } = useAuth()
+  useEffect(() => { initializeAuth() }, [])
   const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 760px)').matches)
   const [openRequest, setOpenRequest] = useState(null)
   const openPanel = type => setOpenRequest({ type })
@@ -25,14 +33,17 @@ const App = () => {
 return () => window.removeEventListener('keydown', handleKey)
   }, [])
 
-  if (window.location.pathname === '/auth/login') return <AuthPage key="login" />
-  if (window.location.pathname === '/auth/signup') return <AuthPage key="signup" mode="signup" />
-  if (['SCR_04', 'SCR_05'].includes(new URLSearchParams(window.location.search).get('screen'))) return <AuthPage />
+  if (location.pathname === '/auth/login') return <AuthPage key="login" />
+  if (location.pathname === '/auth/signup') return <AuthPage key="signup" mode="signup" />
+  if (['SCR_04', 'SCR_05'].includes(new URLSearchParams(location.search).get('screen'))) {
+    if (status === 'checking') return <p role="status">로그인 정보를 확인하는 중입니다.</p>
+    if (!user) return <AuthPage />
+    return <main className="fv-auth-page"><section className="auth-card"><h1>내 축제 작업실</h1><p>작업실은 준비 중입니다.</p><AppLink href="/">홈으로 돌아가기</AppLink></section></main>
+  }
 
-  if (new URLSearchParams(window.location.search).get('screen') === 'SCR_08') return <PricingPage />
-
-  if (new URLSearchParams(window.location.search).get('screen') !== 'SCR_02') {
-    return <HomePage />
+  const screen = new URLSearchParams(location.search).get('screen')
+  if (screen !== 'SCR_02') {
+    return <><HomeHeader />{screen === 'SCR_08' ? <PricingPage /> : <HomePage />}</>
   }
 
   return (
@@ -40,8 +51,8 @@ return () => window.removeEventListener('keydown', handleKey)
       <Sidebar collapsed={collapsed} onToggle={() => setCollapsed(value => !value)} onOpenPanel={openPanel} />
       <div className="workspace-shell">
         <header className="workspace-topbar">
-          <div><a href="/">홈</a><span>축제 분석</span></div>
-          <div><span className="workspace-demo">● 데모 데이터로 살펴보는 중</span><button type="button" onClick={() => openPanel('guide')}>ⓘ 도움말</button><button type="button" className="scr02-login" onClick={() => window.location.assign(authUrl('login'))}>로그인</button><button type="button" className="scr02-signup" onClick={() => window.location.assign(authUrl('signup'))}>회원가입</button></div>
+          <div><AppLink href="/">홈</AppLink><span>축제 분석</span></div>
+          <div><span className="workspace-demo">● 축제 운영 분석</span><button type="button" onClick={() => openPanel('guide')}>ⓘ 도움말</button>{user ? <><span>{user.name}님</span><button type="button" onClick={logout}>로그아웃</button></> : <><button type="button" className="scr02-login" onClick={() => navigate(authUrl('login'))}>로그인</button><button type="button" className="scr02-signup" onClick={() => navigate(authUrl('signup'))}>회원가입</button></>}</div>
         </header>
         <main id="main" className="main-content"><AnalysisPage openRequest={openRequest} /></main>
       </div>
@@ -50,4 +61,5 @@ return () => window.removeEventListener('keydown', handleKey)
 }
 
 export default App
+
 

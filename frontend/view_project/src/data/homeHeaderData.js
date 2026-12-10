@@ -41,7 +41,7 @@ export default {
         "id": null,
         "type": "url",
         "label": "이용 가이드",
-        "value": "#usage-guide"
+        "value": "/#usage-guide"
       }
     },
     {

@@ -166,3 +166,5 @@
 /* 섹션 공통 컨테이너와 헤더 좌우 기준 정렬 */
 .fv-home-header .header-inner { width: min(1720px, calc(100% - 80px)); margin-inline: auto; }
 @media (max-width: 767px) { .fv-home-header .header-inner { width: calc(100% - 40px); } }
+.fv-home-header .header-user { font-size: 13px; color: #302044; }
+.fv-home-header .header-actions .auth-logout { padding: 8px 10px; color: #646A76; font-size: 12px; }

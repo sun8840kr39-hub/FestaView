@@ -46,8 +46,8 @@ export default {
   "dialogKicker": "문의 양식 미리보기",
   "dialogTitle": "FestaView 도입 문의",
   "dialogCloseLabel": "문의 양식 닫기",
-  "noticeTitle": "현재 문의 전송 기능은 연결 전입니다.",
-  "noticeText": "아래 양식의 입력 UI만 확인할 수 있으며, 입력 내용은 저장되거나 전송되지 않습니다.",
+  "noticeTitle": "문의 접수는 준비 중입니다.",
+  "noticeText": "입력한 내용은 저장되거나 전송되지 않습니다.",
   "companyLabel": "회사·팀명",
   "companyPlaceholder": "회사 또는 팀명을 입력해 주세요",
   "emailLabel": "담당자 이메일",
@@ -110,3 +110,4 @@ export default {
   "paddingLeftMobile": 0,
   "paddingRightMobile": 0
 }
+

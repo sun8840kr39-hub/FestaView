@@ -1,0 +1,27 @@
+import { getApi } from './api'
+export async function loadFestivalAnalysis(festival_id, signal) {
+  const base = `/festivals/${encodeURIComponent(festival_id)}`
+  const summary = await getApi(`${base}/summary`, signal)
+  const first = await getApi(`${base}/reviews?limit=100&offset=0`, signal)
+  const reviews = [...first.data]
+  for (let offset = 100; offset < first.total; offset += 100) {
+    const page = await getApi(`${base}/reviews?limit=100&offset=${offset}`, signal)
+    reviews.push(...page.data)
+  }
+  if (new Set(reviews.map(item => item.review_id)).size !== first.total) throw new Error('조회 중 자료가 변경됐습니다. 다시 시도해 주세요.')
+  return { summary, reviews, available_sources: first.available_sources || [] }
+}
+export function operationsView(defaults, summary, reviews) {
+  const topics = summary.categories.map(item => ({ ...item, name: item.category_name, mentionCount: item.total, negativeCount: item.negative, negativeRatio: item.negative_pct }))
+  const grouped = new Map()
+  for (const review of reviews.filter(item => item.sentiment === '부정')) {
+    const key = `${review.category_id}|${review.tag_id || 'untagged'}`
+    if (!grouped.has(key)) grouped.set(key, { topicName: review.category_name, name: review.tag_name || '태그 미분류', negativeCount: 0, reviews: [] })
+    const issue = grouped.get(key)
+    issue.negativeCount++
+    issue.reviews.push({ ...review, sampleId: review.review_id, sourceId: review.review_id, date: review.created_at, textBefore: review.content, highlight: '', textAfter: '', link: null })
+  }
+  const issues = [...grouped.values()].map(item => ({ ...item, shareRatio: Number((item.negativeCount / (topics.find(topic => topic.name === item.topicName)?.mentionCount || 1) * 100).toFixed(1)) }))
+  return { ...defaults, topics, issues, allCount: summary.overall.total, chartNote: '항목별 전체 문장 기준 · 채널 필터는 후기 근거에 적용됩니다.', issueSortNote: '부정 문장 많은 순', issueFootNote: '비중 = 해당 문제의 부정 문장 ÷ 해당 항목 전체 문장', disclosure: '세부 문제는 부정 문장의 태그별 집계입니다. 태그가 없는 문장은 미분류로 표시합니다.', basisDetails: '전체 수집 기간의 문장 단위 집계입니다. 항목별 부정 문장 수를 해당 항목 전체 문장 수로 나눕니다. 안전·혼잡 표시는 검토 항목이며 사고 발생률이 아닙니다.', saveNote: '선택한 과제는 현재 브라우저에 보관됩니다.', savedNote: '현재 브라우저에 보관한 과제입니다.' }
+}
+

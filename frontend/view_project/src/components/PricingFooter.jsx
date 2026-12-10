@@ -1,3 +1,4 @@
+import AppLink from '../utils/AppLink'
 import { useEffect, useRef } from 'react'
 import defaults from '../data/PricingFooterData'
 import './PricingFooter.css'
@@ -23,8 +24,8 @@ export default function PricingFooter({ data = defaults, inquiry, onInquiry, onC
   }, [inquiry, data])
   const close = () => onClose?.()
   return <div className="fv-pricing-footer"><footer className="footer-block">
-    <div className="footer-inner"><div><a className="footer-brand" href={data.brandLink?.value || '/'}>{data.brandName}</a><p className="footer-copyright">{data.copyrightText}</p></div>
-      <nav className="footer-links" aria-label="하단 안내">{data.footerLinks.map(item => item.actionType === 'inquiry' ? <button className="footer-link" type="button" key={item.label} onClick={() => onInquiry?.(item.inquiryInterest)}>{item.label}</button> : item.actionType === 'link' && item.link?.value ? <a className="footer-link" key={item.label} href={item.link.value}>{item.label}</a> : <button className="footer-link" type="button" key={item.label} disabled>{item.label}<span className="ready-label">{data.pendingLabel}</span></button>)}</nav>
+    <div className="footer-inner"><div><AppLink className="footer-brand" href={data.brandLink?.value || '/'}>{data.brandName}</AppLink><p className="footer-copyright">{data.copyrightText}</p></div>
+      <nav className="footer-links" aria-label="하단 안내">{data.footerLinks.map(item => item.actionType === 'inquiry' ? <button className="footer-link" type="button" key={item.label} onClick={() => onInquiry?.(item.inquiryInterest)}>{item.label}</button> : item.actionType === 'link' && item.link?.value ? <AppLink className="footer-link" key={item.label} href={item.link.value}>{item.label}</AppLink> : <button className="footer-link" type="button" key={item.label} disabled>{item.label}<span className="ready-label">{data.pendingLabel}</span></button>)}</nav>
     </div>
     <dialog ref={dialog} className="inquiry-dialog" aria-label={data.dialogTitle} onCancel={event => { event.preventDefault(); close() }} onClose={close} onClick={event => {
       if (event.target !== dialog.current) return

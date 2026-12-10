@@ -1,3 +1,4 @@
+import AppLink from '../utils/AppLink'
 import { useId, useState } from 'react'
 import defaults from '../data/pricingConsultData'
 import './PricingConsult.css'
@@ -13,7 +14,7 @@ export default function PricingConsult({ data = defaults, onInquiry }) {
         <span className="consult-icon"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-4 3V11.5A7.5 7.5 0 0 1 9.5 4h3a7.5 7.5 0 0 1 7.5 7.5Z" /><path d="M7 10h8M7 14h5" /></svg></span>
         <div className="consult-text"><h2 className="consult-title" id={titleId}>{data.title}</h2><p className="consult-description">{data.description}</p></div>
       </div>
-      {data.buttonLink?.value ? <a className="consult-button" href={data.buttonLink.value}>{buttonContent}</a> : <button className="consult-button" type="button" onClick={() => onInquiry ? onInquiry() : setNotice(true)}>{buttonContent}</button>}
+      {data.buttonLink?.value ? <AppLink className="consult-button" href={data.buttonLink.value}>{buttonContent}</AppLink> : <button className="consult-button" type="button" onClick={() => onInquiry ? onInquiry() : setNotice(true)}>{buttonContent}</button>}
     </div>
     {notice && <p className="consult-notice" role="status">문의 연결을 준비 중입니다.</p>}
   </section>

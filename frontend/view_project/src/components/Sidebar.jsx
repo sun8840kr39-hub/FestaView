@@ -1,3 +1,6 @@
+import { useNavigate } from 'react-router'
+import AppLink from '../utils/AppLink'
+import { useAuth } from '../services/auth'
 import { authUrl } from '../utils/authNavigation'
 import React from 'react'
 import logo from '../assets/페스타뷰 로고.png'
@@ -8,13 +11,17 @@ const NavIcon = ({ name }) => (
   </svg>
 )
 
-const Sidebar = ({ collapsed, onToggle, onOpenPanel }) => (
+const Sidebar = ({ collapsed, onToggle, onOpenPanel }) => {
+  const navigate = useNavigate()
+  const { user, status } = useAuth()
+  const displayName = user?.name?.trim() || '사용자'
+  return (
   <aside id="workspace-sidebar" className="sidebar" aria-label="주 메뉴">
     <div className="sidebar-brand">
-      <a className="brand-link" href="/" aria-label="FestaView 홈">
+      <AppLink className="brand-link" href="/" aria-label="FestaView 홈">
         <img className="brand-symbol" src={logo} alt="" />
         <span className="sidebar-label">FestaView</span>
-      </a>
+      </AppLink>
     </div>
     <button type="button" className="sidebar-toggle" onClick={onToggle} aria-expanded={!collapsed} aria-controls="workspace-sidebar" aria-label={collapsed ? '사이드바 펼치기' : '사이드바 접기'} title={`${collapsed ? '사이드바 펼치기' : '사이드바 접기'} (Ctrl+\\)`}>
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d={collapsed ? 'm8 5 5 5-5 5' : 'm12 5-5 5 5 5'} /></svg>
@@ -22,17 +29,22 @@ const Sidebar = ({ collapsed, onToggle, onOpenPanel }) => (
     <div className="sidebar-scroll">
       <p className="sidebar-section-label sidebar-label">축제 워크스페이스</p>
       <nav className="sidebar-menu">
-        <a className="menu-button active" href="#main" aria-current="page" aria-label="축제 분석" title={collapsed ? '축제 분석' : undefined}><NavIcon name="chart" /><span className="sidebar-label">축제 분석</span></a>
-        <button type="button" className="menu-button" onClick={() => window.location.assign(authUrl('login', '/?screen=SCR_04'))} aria-label="내 축제 작업실" title={collapsed ? '내 축제 작업실' : undefined}><NavIcon name="folder" /><span className="sidebar-label">내 축제 작업실</span></button>
+        <AppLink className="menu-button active" href="#main" aria-current="page" aria-label="축제 분석" title={collapsed ? '축제 분석' : undefined}><NavIcon name="chart" /><span className="sidebar-label">축제 분석</span></AppLink>
+        <button type="button" className="menu-button" onClick={() => navigate(user ? '/?screen=SCR_04' : authUrl('login', '/?screen=SCR_04'))} aria-label="내 축제 작업실" title={collapsed ? '내 축제 작업실' : undefined}><NavIcon name="folder" /><span className="sidebar-label">내 축제 작업실</span></button>
       </nav>
       <div className="sidebar-bottom">
         <button type="button" className="menu-button" onClick={() => onOpenPanel('guide')} aria-label="이용 가이드" title={collapsed ? '이용 가이드' : undefined}><NavIcon name="guide" /><span className="sidebar-label">이용 가이드</span></button>
-        <div className="sidebar-demo sidebar-label"><p>데모 워크스페이스</p><p>가상 축제 데이터로<br />분석부터 과제 저장까지 경험하세요.</p></div>
-        <div className="sidebar-account"><span className="account-avatar" title="김기획 담당자">김</span><div className="sidebar-label"><strong>김기획 담당자</strong><small>축제 기획팀 · 데모 계정</small></div></div>
+        {!user && status !== 'checking' && <div className="sidebar-demo sidebar-label"><p>데모 워크스페이스</p><p>가상 축제 데이터로<br />분석부터 과제 저장까지 경험하세요.</p></div>}
+                <div className="sidebar-account" aria-live="polite">
+          <span className="account-avatar" title={user ? displayName : status === 'checking' ? '로그인 확인 중' : '김기획 담당자'}>{user ? Array.from(displayName)[0] : status === 'checking' ? '…' : '김'}</span>
+          <div className="sidebar-label"><strong>{user ? `${displayName}님` : status === 'checking' ? '로그인 확인 중' : '김기획 담당자'}</strong><small>{user ? user.org_name || '로그인 계정' : status === 'checking' ? '잠시만 기다려 주세요.' : '축제 기획팀 · 데모 계정'}</small></div>
+        </div>
       </div>
     </div>
   </aside>
 )
+}
 
 export default Sidebar
+
 
