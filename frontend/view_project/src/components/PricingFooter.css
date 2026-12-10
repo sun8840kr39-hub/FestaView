@@ -1,0 +1,179 @@
+
+  /* 블록 루트: 색상/라운드 변수 및 컨테이너 패딩 */
+  .fv-pricing-footer .footer-block {
+    --c-primary: #7845C5FF;
+    --c-title: #25282FFF;
+    --c-body: #646A76FF;
+    --c-muted: #757B87FF;
+    --c-canvas: #F7F8FAFF;
+    --c-surface: #FFFFFFFF;
+    --c-border: #E5E7ECFF;
+    --c-accent-soft: #F5F0FCFF;
+    --c-logo: #302044FF;
+    --c-disabled: #ECEEF2FF;
+    --radius-button: 6px;
+
+    display: block;
+    width: 100%;
+    padding: 32px 0px 36px 0px;
+    border-top: 1px solid var(--c-border);
+    background: #FFFFFF00;
+    color: var(--c-title);
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+    line-height: 1.6;
+    letter-spacing: -0.025em;
+  }
+  .fv-pricing-footer *, .fv-pricing-footer *::before, .fv-pricing-footer *::after { box-sizing: border-box; }
+  .fv-pricing-footer button, .fv-pricing-footer input, .fv-pricing-footer textarea, .fv-pricing-footer select {
+    font: inherit;
+    letter-spacing: inherit;
+    -webkit-tap-highlight-color: transparent;
+    border-radius: var(--radius-button);
+  }
+  .fv-pricing-footer button { cursor: pointer; color: inherit; }
+  .fv-pricing-footer button:disabled { cursor: not-allowed; }
+  .fv-pricing-footer a { color: inherit; text-decoration: none; }
+  .fv-pricing-footer h2, .fv-pricing-footer p { margin: 0; }
+  .fv-pricing-footer svg { display: block; flex-shrink: 0; }
+  .fv-pricing-footer :focus-visible { outline: 3px solid var(--c-primary); outline-offset: 4px; }
+
+  /* 버튼 */
+  .fv-pricing-footer .button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 11px 18px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-button);
+    background: var(--c-primary);
+    color: var(--c-surface);
+    font-size: 14px;
+    line-height: 1.4;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .fv-pricing-footer .button-outline { background: var(--c-surface); border-color: var(--c-border); color: var(--c-title); }
+  .fv-pricing-footer .button:disabled { background: var(--c-disabled); border-color: var(--c-disabled); color: var(--c-muted); }
+
+  .fv-pricing-footer .section-kicker {
+    display: block;
+    margin-bottom: 7px;
+    color: var(--c-primary);
+    font-size: 12px;
+    letter-spacing: -0.01em;
+  }
+
+  /* 푸터 */
+  .fv-pricing-footer .footer-inner { display: flex; justify-content: space-between; align-items: center; gap: 24px; width: 100%; }
+  .fv-pricing-footer .footer-brand {
+    display: inline-block;
+    color: var(--c-logo);
+    font-family: var(--font-family-heading);
+    font-weight: var(--font-weight-heading);
+    font-size: 19px;
+    letter-spacing: -0.6px;
+  }
+  .fv-pricing-footer .footer-copyright { margin-top: 5px; color: var(--c-muted); font-size: 11px; letter-spacing: 0; }
+  .fv-pricing-footer .footer-links { display: flex; align-items: center; gap: 24px; }
+  .fv-pricing-footer .footer-link {
+    display: inline-block;
+    border: 0;
+    background: none;
+    padding: 8px 0;
+    font-size: 12px;
+    color: var(--c-body);
+  }
+  .fv-pricing-footer .footer-link:disabled { cursor: default; }
+  .fv-pricing-footer .ready-label { display: inline-block; margin-left: 4px; font-size: 0.83em; color: var(--c-muted); }
+
+  /* 문의 팝업 */
+  .fv-pricing-footer .inquiry-dialog {
+    width: min(580px, calc(100% - 32px));
+    max-height: calc(100dvh - 48px);
+    padding: 0;
+    border: 1px solid var(--c-border);
+    border-radius: 12px;
+    color: var(--c-title);
+    background: var(--c-surface);
+    overflow-y: auto;
+    box-shadow: 0 24px 90px #22173129;
+    line-height: 1.6;
+    letter-spacing: -0.025em;
+  }
+  .fv-pricing-footer .inquiry-dialog::backdrop { background: #1D182673; }
+  .fv-pricing-footer .dialog-content { padding: 30px; }
+  .fv-pricing-footer .dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .fv-pricing-footer .dialog-heading h2 {
+    font-family: var(--font-family-heading);
+    font-weight: var(--font-weight-heading);
+    font-size: 25px;
+    letter-spacing: -0.8px;
+  }
+  .fv-pricing-footer .dialog-close {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: var(--c-canvas);
+    color: var(--c-body);
+    flex-shrink: 0;
+  }
+  .fv-pricing-footer .preview-notice {
+    margin: 20px 0 24px;
+    padding: 13px 15px;
+    border-radius: var(--radius-button);
+    color: var(--c-body);
+    background: var(--c-accent-soft);
+    font-size: 12px;
+    line-height: 1.8;
+  }
+  .fv-pricing-footer .preview-notice strong { color: var(--c-primary); }
+  .fv-pricing-footer .inquiry-form { display: grid; gap: 17px; }
+  .fv-pricing-footer .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+  .fv-pricing-footer .form-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+  .fv-pricing-footer .field-label { font-size: 13px; }
+  .fv-pricing-footer .form-field input, .fv-pricing-footer .form-field select, .fv-pricing-footer .form-field textarea {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--c-border);
+    color: var(--c-title);
+    background: var(--c-surface);
+    font-size: 13px;
+  }
+  .fv-pricing-footer .form-field input::placeholder, .fv-pricing-footer .form-field textarea::placeholder { color: #969ba5; }
+  .fv-pricing-footer .form-field textarea { min-height: 112px; resize: vertical; }
+  .fv-pricing-footer .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 25px;
+    padding-top: 21px;
+    border-top: 1px solid var(--c-border);
+  }
+
+  /* 태블릿 */
+  @media (min-width: 768px) and (max-width: 1024px) {
+    .fv-pricing-footer .footer-links { gap: 15px; }
+  }
+
+  /* 모바일 */
+  @media (max-width: 767px) {
+    .fv-pricing-footer .footer-block {
+      padding: 27px 0px 27px 0px;
+    }
+    .fv-pricing-footer .footer-inner { flex-direction: column; align-items: flex-start; gap: 22px; }
+    .fv-pricing-footer .footer-links { flex-wrap: wrap; gap: 10px 18px; }
+    .fv-pricing-footer .footer-link { font-size: 11px; }
+    .fv-pricing-footer .dialog-content { padding: 23px; }
+    .fv-pricing-footer .dialog-heading h2 { font-size: 23px; }
+    .fv-pricing-footer .form-row { grid-template-columns: 1fr; gap: 17px; }
+    .fv-pricing-footer .dialog-actions .button { padding-inline: 13px; font-size: 13px; }
+  }
+.fv-pricing-footer .footer-block .footer-copyright { margin-top: 5px; }
+.fv-pricing-footer .footer-block .preview-notice { margin: 20px 0 24px; }

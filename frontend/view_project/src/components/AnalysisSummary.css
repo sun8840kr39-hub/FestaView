@@ -1,0 +1,182 @@
+
+.fv-analysis-summary .main-summary, .fv-analysis-summary .main-summary * {
+    box-sizing: border-box;
+  }
+.fv-analysis-summary .main-summary p {
+    margin: 0;
+  }
+.fv-analysis-summary .main-summary {
+    display: flow-root;
+    background-color: #F7F8FAFF;
+    color: #25282FFF;
+    padding: 0px 0px 0px 0px;
+    font-size: 14px;
+    line-height: 1.5;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+  }
+.fv-analysis-summary .summary {
+    display: grid;
+    grid-template-columns: 1fr 1.12fr 1.3fr;
+    background: #FFFFFFFF;
+    border: 1px solid #E5E7ECFF;
+    border-radius: 8px;
+    padding: 20px 0;
+  }
+.fv-analysis-summary .metric {
+    padding: 0 24px;
+    min-width: 0;
+  }
+.fv-analysis-summary .metric + .metric {
+    border-left: 1px solid #E5E7ECFF;
+  }
+.fv-analysis-summary .metric-label {
+    font-size: 12px;
+    color: #646A76FF;
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+  }
+.fv-analysis-summary .metric-value {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    margin-top: 7px;
+    font-size: 29px;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+  }
+.fv-analysis-summary .metric-value .unit {
+    font-size: 14px;
+    color: #646A76FF;
+  }
+.fv-analysis-summary .metric-value.negative {
+    color: #BD713DFF;
+  }
+.fv-analysis-summary .metric-detail {
+    font-size: 11px;
+    color: #8A909BFF;
+    margin-top: 8px;
+    line-height: 1.5;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+  }
+.fv-analysis-summary .metric-detail strong {
+    color: #646A76FF;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+  }
+.fv-analysis-summary .metric-positive {
+    font-size: 11px;
+    color: #527FAEFF;
+    margin-left: 8px;
+  }
+
+  
+  @media (max-width: 1250px) {
+.fv-analysis-summary .metric-positive {
+      display: block;
+      margin-left: 0;
+      margin-top: 4px;
+    }
+  }
+
+  
+  @media (max-width: 1100px) {
+.fv-analysis-summary .summary {
+      grid-template-columns: 1fr 1fr 1.16fr;
+    }
+.fv-analysis-summary .metric-positive {
+      display: none;
+    }
+  }
+
+  
+  @media (max-width: 767px) {
+.fv-analysis-summary .main-summary {
+      padding: 0px 0px 0px 0px;
+    }
+.fv-analysis-summary .summary {
+      padding: 16px 0;
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+.fv-analysis-summary .metric {
+      padding: 0 11px;
+    }
+.fv-analysis-summary .metric-label {
+      font-size: 10px;
+      line-height: 1.6;
+      min-height: 16px;
+    }
+.fv-analysis-summary .metric-value {
+      font-size: 23px;
+      gap: 3px;
+      margin-top: 8px;
+    }
+.fv-analysis-summary .metric-value .unit {
+      font-size: 11px;
+    }
+.fv-analysis-summary .metric-detail {
+      font-size: 9px;
+      margin-top: 8px;
+      min-height: 28px;
+      word-break: keep-all;
+    }
+  }
+
+@container analysis-top-width (max-width: 1250px) {
+.fv-analysis-summary .metric-positive {
+      display: block;
+      margin-left: 0;
+      margin-top: 4px;
+    }
+  
+}
+@container analysis-top-width (max-width: 1100px) {
+.fv-analysis-summary .summary {
+      grid-template-columns: 1fr 1fr 1.16fr;
+    }
+.fv-analysis-summary .metric-positive {
+      display: none;
+    }
+  
+}
+@container analysis-top-width (max-width: 767px) {
+.fv-analysis-summary .main-summary {
+      padding: 0px 0px 0px 0px;
+    }
+.fv-analysis-summary .summary {
+      padding: 16px 0;
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+.fv-analysis-summary .metric {
+      padding: 0 11px;
+    }
+.fv-analysis-summary .metric-label {
+      font-size: 10px;
+      line-height: 1.6;
+      min-height: 16px;
+    }
+.fv-analysis-summary .metric-value {
+      font-size: 23px;
+      gap: 3px;
+      margin-top: 8px;
+    }
+.fv-analysis-summary .metric-value .unit {
+      font-size: 11px;
+    }
+.fv-analysis-summary .metric-detail {
+      font-size: 9px;
+      margin-top: 8px;
+      min-height: 28px;
+      word-break: keep-all;
+    }
+  
+}
+.fv-analysis-summary { min-width: 0; font-family: var(--font-family-body, inherit); font-weight: var(--font-weight-body, 400); }
+
+.fv-analysis-summary .main-summary, .fv-analysis-summary .metric-label, .fv-analysis-summary .metric-value, .fv-analysis-summary .metric-detail, .fv-analysis-summary .metric-detail strong { font-family: var(--font-family-body, inherit); font-weight: var(--font-weight-body, 400); }

@@ -1,0 +1,58 @@
+/* 사이드바 너비만 바꾸고, 본문은 남은 너비를 사용합니다. */
+.app-layout { --sidebar-width: 224px; display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); min-height: 100dvh; align-items: start; }
+.app-layout.is-collapsed { --sidebar-width: 64px; }
+.sidebar { position: sticky; top: 0; height: 100dvh; min-width: 0; display: flex; flex-direction: column; background: #fff; border-right: 1px solid #e5e7ec; z-index: 20; color: #25282f; }
+.sidebar-brand { display: flex; align-items: center; height: 88px; flex-shrink: 0; padding: 0 24px; }
+.sidebar-toggle { position: absolute; top: 28px; right: -12px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid #d9dce3; border-radius: 50%; background: white; color: #646a76; cursor: pointer; box-shadow: 0 1px 3px #25282f0d; }
+.sidebar-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.sidebar-toggle:hover { color: #7845c5; border-color: #7845c5; }
+.sidebar-toggle:focus-visible, .sidebar .menu-button:focus-visible { outline: 2px solid #7845c5; outline-offset: 3px; }
+.sidebar-scroll { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; flex: 1; padding: 8px 16px 20px; }
+.sidebar-section-label { margin: 8px 12px 12px; color: #8a909b; font-size: 11px; white-space: nowrap; }
+.sidebar-menu { display: flex; flex-direction: column; gap: 6px; }
+.sidebar .menu-button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 7px; background: transparent; color: #25282f; font: inherit; font-size: 13px; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.sidebar .menu-button svg { width: 18px; height: 18px; flex-shrink: 0; }
+.sidebar .menu-button.active { background: #f5f0fc; color: #7845c5; font-weight: 500; }
+.sidebar .menu-button:hover { background: #f7f8fa; }
+.sidebar-bottom { margin-top: auto; padding-top: 40px; }
+.sidebar-demo { margin: 24px 12px; border-top: 1px solid #e5e7ec; padding-top: 16px; color: #8a909b; font-size: 11px; line-height: 1.9; }
+.sidebar-demo p { margin: 0 0 3px; }
+.sidebar-account { display: flex; gap: 10px; align-items: center; padding: 8px 10px 0; }
+.account-avatar { display: grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%; background: #eef0f4; color: #646a76; font-size: 12px; }
+.sidebar-account strong { display: block; font-size: 12px; font-weight: 500; }
+.sidebar-account small { display: block; margin-top: 3px; color: #8a909b; font-size: 10px; }
+.is-collapsed .sidebar-label { max-width: 0; opacity: 0; visibility: hidden; pointer-events: none; }
+.is-collapsed .sidebar-brand { padding: 0; justify-content: center; }
+.is-collapsed .sidebar-scroll { padding-left: 8px; padding-right: 8px; }
+.is-collapsed .sidebar .menu-button { justify-content: center; padding: 12px 0; }
+.is-collapsed .sidebar-account { justify-content: center; padding: 18px 0 0; }
+.workspace-shell { min-width: 0; }
+.workspace-topbar { min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 32px; border-bottom: 1px solid #e5e7ec; background: #fff; color: #646a76; font-size: 12px; flex-wrap: wrap; }
+.workspace-topbar > div { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.workspace-demo { color: #8a909b; font-size: 11px; }
+.workspace-topbar button { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.main-content { min-width: 0; padding: 0 32px; container-type: inline-size; }
+@media (max-width: 760px) { .app-layout { --sidebar-width: 200px; } .app-layout.is-collapsed { --sidebar-width: 64px; } .main-content { padding: 0 16px; } .workspace-topbar { padding: 16px; } .workspace-demo { display: none; } .sidebar-brand { padding: 0 16px; } }
+@media (prefers-reduced-motion: reduce) { .app-layout * { scroll-behavior: auto; } }
+/* 로고: 최종 적용값을 한곳에서 관리합니다. */
+.sidebar .brand-link { display: flex; align-items: center; gap: 0; text-decoration: none; white-space: nowrap; font-family: 'Pretendard', sans-serif; font-size: 22px; font-weight: 600; color: #302044; }
+.sidebar .brand-symbol { display: block; width: 52px; height: 52px; object-fit: contain; flex-shrink: 0; margin-right: -6px; color: #7845c5; }
+.sidebar .brand-link .sidebar-label { position: relative; top: 7px; font-family: 'Pretendard', sans-serif; font-size: 26px; font-weight: 600; letter-spacing: -1px; line-height: 1; color: #302044; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  .app-layout { transition: grid-template-columns 240ms cubic-bezier(.2,.8,.2,1); }
+  .sidebar-label { display: block; max-width: 180px; overflow: hidden; white-space: nowrap; opacity: 1; transition: max-width 240ms ease, opacity 160ms ease, visibility 240ms; }
+  .sidebar-brand, .sidebar-scroll, .sidebar .menu-button, .sidebar-account { transition: padding 240ms ease, gap 240ms ease; }
+  .scr02-sheet[open] { animation: fv-sheet-in 260ms cubic-bezier(.2,.8,.2,1) both; }
+  .scr02-sheet[open]::backdrop { animation: fv-backdrop-in 220ms ease both; }
+  .scr02-sheet[open].is-closing { animation: fv-sheet-out 220ms ease-in both; pointer-events: none; }
+  .scr02-sheet[open].is-closing::backdrop { animation: fv-backdrop-out 220ms ease both; }
+}
+@keyframes fv-sheet-in { from { transform: translateX(100%); opacity: .6; } to { transform: translateX(0); opacity: 1; } }
+@keyframes fv-sheet-out { from { transform: translateX(0); opacity: 1; } to { transform: translateX(100%); opacity: .6; } }
+@keyframes fv-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fv-backdrop-out { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}

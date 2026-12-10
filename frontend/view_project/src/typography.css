@@ -1,0 +1,72 @@
+/* FestaView 공통 글꼴. 로고의 크기·위치·색상은 App.css에서 유지합니다. */
+:root {
+  --font-ui: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-family-body: var(--font-ui);
+  --font-family-heading: var(--font-ui);
+  --font-weight-body: 400;
+  --font-weight-heading: 600;
+  --type-title: 26px;
+  --type-section: 16px;
+  --type-body: 14px;
+  --type-control: 13px;
+  --type-caption: 12px;
+}
+body { font-family: var(--font-ui); font-size: var(--type-body); font-weight: 400; line-height: 1.6; }
+body .app-layout :is(button, input, select, textarea) { font-family: var(--font-ui); }
+body .main-content :is(.fv-analysis-header, .fv-operations, .fv-review-dashboard, .fv-unified) .app,
+body .main-content .fv-analysis-summary .main-summary,
+body .fv-dialog {
+  --font-family-body: var(--font-ui);
+  --font-family-heading: var(--font-ui);
+  --font-weight-body: 400;
+  --font-weight-heading: 600;
+  --fs-title: var(--type-section);
+  --fs-heading: var(--type-section);
+  --fs-body: var(--type-body);
+  --fs-cap: var(--type-caption);
+  font-family: var(--font-ui);
+  font-size: var(--type-body);
+  font-weight: 400;
+}
+body .main-content :is(.fv-analysis-header, .fv-operations, .fv-review-dashboard, .fv-unified) :is(h1, .title) { font-size: var(--type-title); font-weight: 700; line-height: 1.4; }
+body .main-content :is(.fv-analysis-header, .fv-operations, .fv-review-dashboard, .fv-unified) :is(h2, h3),
+body .fv-dialog h2 { font-size: var(--type-section); font-weight: 600; line-height: 1.5; }
+body .main-content :is(.fv-operations, .fv-review-dashboard, .fv-unified) :is(blockquote, .dialog-body),
+body .main-content .analysis-top-dialog :is(p, li),
+body .fv-dialog :is(p, li, .detail-sentence) { font-size: var(--type-body); line-height: 1.85; font-weight: 400; }
+body .main-content :is(.fv-analysis-header, .fv-operations, .fv-review-dashboard, .fv-unified) :is(button, select, input, textarea),
+body .main-content .analysis-top-dialog button,
+body .fv-dialog :is(button, select, input, textarea) { font-size: var(--type-control); font-weight: 500; }
+body .main-content :is(.fv-operations, .fv-review-dashboard, .fv-unified) :is(th, td, .chart-name, .chart-percent),
+body .main-content .fv-analysis-header .select-field { font-size: var(--type-control); }
+body .main-content :is(.fv-operations, .fv-review-dashboard, .fv-unified) th { font-weight: 500; }
+body .main-content :is(.fv-analysis-header, .fv-analysis-summary, .fv-operations, .fv-review-dashboard, .fv-unified) :is(
+  .caption, .eyebrow, .data-badge, .demo-badge, .task-count, .tab-count, .tab-hint,
+  .chart-note, .chart-axis, .chart-tooltip, .legend, .small-note, .category-label,
+  .source, .source-id, .sentiment, .tone, .review-footer, .review-original,
+  .save-context, .save-disclaimer, .analysis-disclosure, .evidence-description,
+  .evidence-desc, .evidence-label, .metric-label, .metric-detail, .metric-positive,
+  .stat-label, .stat-detail, .stat-sub, .bottom-meta, .unified-footer, .source-notice,
+  .issue-group, .plan-check, .tag-label, .strength-note, .handoff-context,
+  .evidence-selection, .evidence-scope, .evidence-result-meta, .evidence-results-toolbar
+) { font-size: var(--type-caption); line-height: 1.7; font-weight: 400; }
+body .main-content .fv-unified :is(.unified-metric > span, .unified-metric > span:last-child,
+  .distribution-legend, .channel-tabs button span, .unified-filters label, .issue-sort,
+  .compact-strength span, .compact-strength small, .evidence-filterbar label,
+  .evidence-row-actions span, .evidence-row-actions a) { font-size: var(--type-caption); }
+body .main-content :is(.fv-operations, .fv-review-dashboard, .fv-unified) :is(small, time),
+body .main-content .fv-unified .chart-name em,
+body .fv-dialog :is(small, .caption, .source-notice, .eyebrow, .tone, dt, dd) { font-size: var(--type-caption); }
+body .main-content .fv-unified :is(.risk-strip p, .workspace-callout p, .keyword-card p, .selected-issue-summary p) { font-size: var(--type-body); }
+body .main-content .fv-unified :is(.compact-strength strong, .risk-strip strong) { font-size: var(--type-control); font-weight: 600; }
+body .main-content .fv-unified .keyword-chips span { font-size: var(--type-caption); }
+body .main-content .fv-unified .evidence-filterbar select { font-size: var(--type-control); }
+body .sidebar .menu-button { font-size: var(--type-control); font-weight: 500; }
+body :is(.sidebar-section-label, .sidebar-demo, .sidebar-account small, .workspace-demo, .workspace-topbar) { font-size: var(--type-caption); }
+body .sidebar-account strong { font-size: var(--type-control); }
+body .main-content .period-demo-note { font-size: var(--type-caption); }
+/* 12px 보조 글씨 하한은 좁은 화면에서도 유지합니다. */
+@media (max-width: 760px) {
+  body .main-content .fv-unified .compact-strength-list { gap: 18px; }
+  body .main-content .fv-unified .chart-row { min-height: 82px; }
+}

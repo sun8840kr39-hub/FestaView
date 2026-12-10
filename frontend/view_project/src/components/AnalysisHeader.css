@@ -1,0 +1,204 @@
+
+.fv-analysis-header .app, .fv-analysis-header .app * { box-sizing: border-box; }
+.fv-analysis-header .app button, .fv-analysis-header .app input, .fv-analysis-header .app select { font: inherit; }
+.fv-analysis-header .app button, .fv-analysis-header .app a, .fv-analysis-header .app select { -webkit-tap-highlight-color: transparent; }
+.fv-analysis-header .app button { cursor: pointer; color: inherit; }
+.fv-analysis-header .app button:focus-visible, .fv-analysis-header .app a:focus-visible, .fv-analysis-header .app select:focus-visible {
+    outline: 3px solid #BDA0E5FF;
+    outline-offset: 3px;
+  }
+.fv-analysis-header .app button, .fv-analysis-header .app a, .fv-analysis-header .app select {
+    transition: background-color .15s, color .15s, border-color .15s;
+  }
+.fv-analysis-header svg.icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.65;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+.fv-analysis-header .icon-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.fv-analysis-header .app h1, .fv-analysis-header .app p { margin: 0; }
+.fv-analysis-header .app {
+    color: #25282FFF;
+    font-size: 14px;
+    line-height: 1.5;
+    background: #F7F8FAFF;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+  }
+.fv-analysis-header .main-head {
+    margin: 0;
+    padding: 28px 0px 0px 0px;
+    display: flow-root;
+  }
+.fv-analysis-header .page-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+  }
+.fv-analysis-header .app h1 {
+    font-size: 27px;
+    line-height: 1.35;
+    font-family: var(--font-family-heading);
+    font-weight: var(--font-weight-heading);
+  }
+.fv-analysis-header .page-description {
+    margin-top: 7px;
+    color: #646A76FF;
+    font-size: 14px;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+  }
+.fv-analysis-header .button {
+    border: 1px solid #E5E7ECFF;
+    border-radius: 6px;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 12px;
+    background: #FFFFFFFF;
+    color: #25282FFF;
+    white-space: nowrap;
+    text-decoration: none;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+  }
+.fv-analysis-header .button:hover {
+    background: #F7F8FAFF;
+    border-color: #CDD0D7FF;
+  }
+.fv-analysis-header .button .icon { width: 16px; height: 16px; }
+.fv-analysis-header .task-shortcut { font-size: 12px; }
+.fv-analysis-header .task-shortcut b {
+    color: #7845C5FF;
+    font-size: 12px;
+    padding-left: 5px;
+    margin-left: 3px;
+    border-left: 1px solid #E5E7ECFF;
+    min-width: 17px;
+    font-weight: inherit;
+  }
+.fv-analysis-header .filterbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 25px;
+    margin-bottom: 20px;
+  }
+.fv-analysis-header .filter-fields { display: flex; align-items: center; gap: 12px; }
+.fv-analysis-header .select-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid #E5E7ECFF;
+    border-radius: 6px;
+    background: #FFFFFFFF;
+    padding-left: 12px;
+    height: 40px;
+  }
+.fv-analysis-header .select-field > span {
+    font-size: 12px;
+    color: #8A909BFF;
+    white-space: nowrap;
+  }
+.fv-analysis-header .select-field select {
+    appearance: none;
+    -webkit-appearance: none;
+    max-width: 280px;
+    height: 38px;
+    border: 0;
+    border-radius: 6px;
+    color: #25282FFF;
+    background: transparent;
+    padding: 0 32px 0 0;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+  }
+.fv-analysis-header .select-field .icon {
+    pointer-events: none;
+    position: absolute;
+    right: 10px;
+    width: 13px;
+    height: 13px;
+    color: #8A909BFF;
+  }
+.fv-analysis-header .demo-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #787E89FF;
+    font-size: 11px;
+    white-space: nowrap;
+    background: #EEEFF3FF;
+    padding: 5px 9px;
+    border-radius: 4px;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+  }
+.fv-analysis-header .demo-badge .icon { width: 13px; height: 13px; }
+
+  
+  @media (max-width: 1100px) {
+.fv-analysis-header .filterbar { align-items: flex-start; gap: 10px; flex-direction: column; }
+  }
+
+  
+  @media (max-width: 767px) {
+.fv-analysis-header .main-head {
+      padding: 22px 0px 0px 0px;
+    }
+.fv-analysis-header .page-heading { align-items: flex-start; }
+.fv-analysis-header .app h1 { font-size: 24px; }
+.fv-analysis-header .page-description { font-size: 12px; line-height: 1.7; }
+.fv-analysis-header .task-shortcut { padding: 8px; min-height: 34px; font-size: 12px; }
+.fv-analysis-header .task-shortcut > span { display: none; }
+.fv-analysis-header .task-shortcut b { border-left: 0; margin-left: 0; padding-left: 0; font-size: 12px; }
+.fv-analysis-header .filterbar { margin-top: 20px; margin-bottom: 16px; }
+.fv-analysis-header .filter-fields { flex-wrap: wrap; width: 100%; gap: 8px; }
+.fv-analysis-header .select-field { flex: 1; min-width: 170px; }
+.fv-analysis-header .select-field select { width: 100%; max-width: none; font-size: 11px; }
+.fv-analysis-header .select-field > span { font-size: 11px; }
+.fv-analysis-header .demo-badge { font-size: 10px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+.fv-analysis-header .app *, .fv-analysis-header .app *::before, .fv-analysis-header .app *::after { transition: none !important; scroll-behavior: auto !important; }
+  }
+
+@container analysis-top-width (max-width: 1100px) {
+.fv-analysis-header .filterbar { align-items: flex-start; gap: 10px; flex-direction: column; }
+  
+}
+@container analysis-top-width (max-width: 767px) {
+.fv-analysis-header .main-head {
+      padding: 22px 0px 0px 0px;
+    }
+.fv-analysis-header .page-heading { align-items: flex-start; }
+.fv-analysis-header .app h1 { font-size: 24px; }
+.fv-analysis-header .page-description { font-size: 12px; line-height: 1.7; }
+.fv-analysis-header .task-shortcut { padding: 8px; min-height: 34px; font-size: 12px; }
+.fv-analysis-header .task-shortcut > span { display: none; }
+.fv-analysis-header .task-shortcut b { border-left: 0; margin-left: 0; padding-left: 0; font-size: 12px; }
+.fv-analysis-header .filterbar { margin-top: 20px; margin-bottom: 16px; }
+.fv-analysis-header .filter-fields { flex-wrap: wrap; width: 100%; gap: 8px; }
+.fv-analysis-header .select-field { flex: 1; min-width: 170px; }
+.fv-analysis-header .select-field select { width: 100%; max-width: none; font-size: 11px; }
+.fv-analysis-header .select-field > span { font-size: 11px; }
+.fv-analysis-header .demo-badge { font-size: 10px; }
+  
+}
+.fv-analysis-header { min-width: 0; font-family: var(--font-family-body, inherit); font-weight: var(--font-weight-body, 400); }
+
+.fv-analysis-header .app, .fv-analysis-header .page-description, .fv-analysis-header .button, .fv-analysis-header .select-field select, .fv-analysis-header .demo-badge { font-family: var(--font-family-body, inherit); font-weight: var(--font-weight-body, 400); }
+.fv-analysis-header .app h1 { font-family: var(--font-family-heading, inherit); font-weight: var(--font-weight-heading, 600); }
