@@ -1,0 +1,48 @@
+/* 기존 색상·패널 배치를 유지하는 SCR_02 추가 요소 */
+.workspace-topbar .scr02-login { font-size: 13px; padding: 8px 0; }
+.workspace-topbar .scr02-signup, .scr02-primary { background: #7845c5; color: #fff; border: 1px solid #7845c5; border-radius: 6px; padding: 9px 15px; font-size: 13px; font-weight: 500; }
+.workspace-topbar .scr02-signup:hover, .scr02-primary:hover { background: #6635af; border-color: #6635af; }
+.fv-analysis-header .scr02-channel-filter { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -4px; }
+.fv-analysis-header .scr02-channel-chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid #e5e7ec; border-radius: 6px; padding: 8px 12px; background: #fff; color: #646a76; font-size: 13px; cursor: pointer; }
+.fv-analysis-header .scr02-channel-chip span { font-size: 12px; color: #8a909b; background: #f1f2f5; padding: 1px 5px; border-radius: 3px; }
+.fv-analysis-header .scr02-channel-chip.active { color: #7845c5; border-color: #d8c7f2; background: #f5f0fc; }
+.fv-analysis-header .scr02-channel-chip.active span { color: #7845c5; background: #fff; }
+.fv-analysis-header .app .scr02-channel-note { color: #8a909b; font-size: 12px; line-height: 1.7; margin: 8px 0 18px; }
+.scr02-risk { display: inline-block; padding: 2px 5px; border-radius: 4px; background: #fcf1e8; color: #bd713d; font-size: 11px; line-height: 1.5; white-space: nowrap; font-weight: 400; }
+.fv-operations .chart-name .scr02-risk { display: block; width: fit-content; margin-top: 4px; }
+.fv-operations .chart-row { grid-template-columns: 125px minmax(0, 1fr) 72px; min-height: 59px; }
+.fv-operations .chart-axis { margin-left: 145px; padding-right: 82px; }
+.fv-operations .chart-tooltip { left: 145px; }
+.fv-operations .chart-percent small, .fv-operations .share-cell small { display: block; font-size: 12px; color: #8a909b; font-weight: 400; margin-top: 2px; }
+.fv-operations .scr02-add-task { padding: 5px 8px; white-space: nowrap; border: 1px solid #d8c7f2; border-radius: 5px; color: #7845c5; background: white; font-size: 12px; }
+.fv-operations .scr02-add-task.added { background: #f5f0fc; }
+.fv-operations .scr02-evidence-link { display: block; width: 100%; margin-bottom: 15px; padding: 10px 12px; border: 1px solid #d8c7f2; border-radius: 6px; background: white; color: #7845c5; font-size: 13px; text-align: center; }
+.fv-operations .scr02-evidence-link:hover { background: #f5f0fc; }
+.scr02-modal { width: min(440px, calc(100vw - 32px)); max-height: 90dvh; overflow-y: auto; padding: 24px; border: 1px solid #e5e7ec; border-radius: 8px; color: #25282f; background: #fff; font-family: var(--font-ui, 'Pretendard', sans-serif); font-size: 14px; line-height: 1.8; }
+.scr02-modal::backdrop { background: #25282f55; }
+.scr02-modal > header { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 20px; }
+.scr02-modal h2 { font-size: 16px; font-weight: 600; margin: 0; }
+.scr02-modal > header button { font: inherit; font-size: 22px; border: 0; background: none; color: #646a76; }
+.scr02-modal label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #646a76; margin-bottom: 15px; }
+.scr02-modal input, .scr02-modal select { font: inherit; font-size: 13px; color: #25282f; border: 1px solid #e5e7ec; border-radius: 5px; padding: 10px; background: white; min-width: 0; }
+.scr02-modal .scr02-primary { width: 100%; font: inherit; font-size: 13px; }
+.scr02-modal .scr02-primary:disabled { opacity: .6; cursor: default; }
+.scr02-modal .scr02-link { display: block; margin: 12px auto 0; border: 0; background: none; color: #7845c5; font: inherit; font-size: 13px; }
+.scr02-sheet { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(560px, 100vw); height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; border-left: 1px solid #e5e7ec; }
+.scr02-panel-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.scr02-note { padding: 12px; background: #f7f8fa; border-radius: 5px; font-size: 12px; color: #8a909b; }
+.scr02-panel-review { border-bottom: 1px solid #eef0f3; padding: 18px 0; }
+.scr02-panel-review header, .scr02-panel-review footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12px; color: #8a909b; }
+.scr02-panel-review blockquote { margin: 12px 0; font-size: 14px; line-height: 1.9; }
+.scr02-panel-review mark { background: #fbecdf; color: #9e5b30; }
+.scr02-panel-review a { color: #7845c5; }
+.scr02-modal :is(button, input, select):focus-visible, .workspace-topbar button:focus-visible { outline: 2px solid #bda0e5; outline-offset: 3px; }
+@container fv-operations-width (max-width: 767px) {
+  .fv-operations .chart-row { grid-template-columns: 100px minmax(0, 1fr) 62px; gap: 6px; }
+  .fv-operations .chart-axis { margin-left: 113px; padding-right: 72px; }
+  .fv-operations .chart-tooltip { left: 12px; white-space: normal; max-width: calc(100% - 24px); }
+}
+@media (max-width: 760px) {
+  .workspace-topbar > div { gap: 12px; }
+  .scr02-modal { padding: 18px; }
+}

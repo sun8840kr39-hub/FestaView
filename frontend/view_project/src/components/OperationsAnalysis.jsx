@@ -1,0 +1,149 @@
+import React, { useEffect, useId, useRef, useState } from 'react'
+import defaults from '../data/operationsData'
+import './OperationsAnalysis.css'
+
+const STORAGE_KEY = 'festaview-operations-savedIssues-v1'
+const keyOf = issue => `${issue.topicName}|${issue.name}`
+const format = (template, values) => String(template || '').replace(/\{(\w+)\}/g, (match, key) => key in values ? values[key] : match)
+
+function readSaved() {
+  try {
+    const value = JSON.parse(localStorage.getItem(STORAGE_KEY))
+    return Array.isArray(value) ? value.filter(key => typeof key === 'string') : []
+  } catch { return [] }
+}
+
+function originalUrl(link) {
+  if (!link?.value) return null
+  const value = String(link.value).trim()
+  return /^(https?:\/\/|\/[^/]|#)/i.test(value) ? value : null
+}
+
+/** 운영 항목별 후기 분석 섹션. p는 식스샵의 property 객체와 같습니다. */
+export default function OperationsAnalysis({ data = defaults, onSelectionChange, onSavedChange, channel = '전체', onOpenEvidence }) {
+  const [topic, setTopic] = useState('all')
+  const [issueKey, setIssueKey] = useState(null)
+  const [sort, setSort] = useState('relevance')
+  const [expanded, setExpanded] = useState(false)
+  const [saved, setSaved] = useState(readSaved)
+  const [basisOpen, setBasisOpen] = useState(false)
+  const dialogRef = useRef(null)
+  const id = useId().replaceAll(':', '')
+  const p = data
+  const activeTopic = topic === 'all' || p.topics.some(item => item.name === topic) ? topic : 'all'
+  const limit = Number(p.initialIssueCount) || 5
+  const matching = [...p.issues].sort((a, b) => b.negativeCount - a.negativeCount).filter(issue => activeTopic === 'all' || issue.topicName === activeTopic)
+  const shown = expanded ? matching : matching.slice(0, limit)
+  const current = shown.find(issue => keyOf(issue) === issueKey) || shown[0] || null
+  const currentKey = current ? keyOf(current) : null
+  const currentTopic = p.topics.find(item => item.name === current?.topicName)
+  const isSaved = currentKey !== null && saved.includes(currentKey)
+  const reviews = [...(current?.reviews || [])].filter(review => channel === '전체' || review.source === channel).map((review, rank) => ({ ...review, rank })).sort((a, b) => sort === 'recent' ? String(b.date).localeCompare(String(a.date)) : a.rank - b.rank)
+  const icon = (name, extra = '') => <svg className={`icon ${extra}`} aria-hidden="true"><use href={`#${id}-${name}`} /></svg>
+
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)) } catch { /* 저장소가 차단되면 현재 화면에서만 유지됩니다. */ }
+    onSavedChange?.(saved)
+  }, [saved, onSavedChange])
+
+  useEffect(() => {
+    onSelectionChange?.({ topic: activeTopic, issue: currentKey })
+  }, [activeTopic, currentKey, onSelectionChange])
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (basisOpen && dialog && !dialog.open) dialog.showModal()
+  }, [basisOpen])
+
+  const selectTopic = nextTopic => {
+    const nextMatching = [...p.issues].sort((a, b) => b.negativeCount - a.negativeCount).filter(issue => nextTopic === 'all' || issue.topicName === nextTopic)
+    const nextShown = expanded ? nextMatching : nextMatching.slice(0, limit)
+    setTopic(nextTopic)
+    setIssueKey(nextShown.some(issue => keyOf(issue) === currentKey) ? currentKey : nextShown[0] ? keyOf(nextShown[0]) : null)
+  }
+  const toggleExpanded = () => {
+    if (expanded && !matching.slice(0, limit).some(issue => keyOf(issue) === currentKey)) setIssueKey(matching[0] ? keyOf(matching[0]) : null)
+    setExpanded(!expanded)
+  }
+  const closeBasis = () => { dialogRef.current?.close(); setBasisOpen(false) }
+  const toggleIssueSaved = key => {
+    if (key === null) return
+    setSaved(previous => previous.includes(key) ? previous.filter(item => item !== key) : [...previous, key])
+  }
+  const toggleSaved = () => toggleIssueSaved(currentKey)
+
+  return (
+    <div className="fv-operations">
+      <div className="app">
+        <svg className="icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <symbol id={`${id}-down`} viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+            <symbol id={`${id}-info`} viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v6m0-10h.01" /></symbol>
+            <symbol id={`${id}-plus`} viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+            <symbol id={`${id}-check`} viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></symbol>
+            <symbol id={`${id}-external`} viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-10 10M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4" /></symbol>
+            <symbol id={`${id}-quote`} viewBox="0 0 24 24"><path d="M4 7h6v7H5c0 3 2 4 4 4M14 7h6v7h-5c0 3 2 4 4 4" /></symbol>
+          </defs>
+        </svg>
+        <div className="main-analysis">
+          <div className="section-heading">
+            <h2>{p.sectionTitle}</h2>
+            <button type="button" className="text-button" onClick={() => setBasisOpen(true)}>{icon('info')}{p.basisButtonLabel}</button>
+          </div>
+          <section className="analysis" aria-label={p.sectionTitle}>
+            <div className="analysis-tabs" role="group" aria-label="운영 항목 선택" >
+              <button type="button" className={`analysis-tab${activeTopic === 'all' ? ' active' : ''}`} aria-pressed={activeTopic === 'all'} onClick={() => selectTopic('all')}>{p.allLabel}<span className="tab-count">{p.allCount}</span></button>
+              {p.topics.map(item => <button key={item.name} type="button" className={`analysis-tab${activeTopic === item.name ? ' active' : ''}`} aria-pressed={activeTopic === item.name} onClick={() => selectTopic(item.name)}>{item.name}<span className="tab-count">{item.mentionCount}</span></button>)}
+              <span className="tab-hint">{p.tabHint}</span>
+            </div>
+            <div className="analysis-columns">
+              <div className="analysis-left">
+                <section className="chart-section" aria-label={p.chartTitle}>
+                  <div className="subheading"><h3>{p.chartTitle}</h3><div className="legend"><span><i />부정</span><span><i className="positive" />긍정</span></div></div>
+                  <div className="chart-axis" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div>
+                  <div className="chart-rows">
+                    {[...p.topics].sort((a, b) => b.negativeRatio - a.negativeRatio).map(item => <button type="button" key={item.name} className={`chart-row${current?.topicName === item.name ? ' selected' : ''}`} aria-pressed={current?.topicName === item.name} aria-label={`${item.name} 언급 ${item.mentionCount}건 중 부정 ${item.negativeCount}건 · ${item.negativeRatio}%`} onClick={() => selectTopic(item.name)}>
+                      <span className="chart-name">{item.name}{['대기 줄', '주차'].includes(item.name) && <span className="scr02-risk">안전·혼잡 주의</span>}</span>
+                      <span className="bar-track" aria-hidden="true"><span className="bar-negative" style={{ width: `${item.negativeRatio}%` }} /><span className="bar-positive" style={{ width: `${100 - item.negativeRatio}%` }} /></span>
+                      <span className="chart-percent">{item.negativeRatio}%<small>{item.negativeCount}/{item.mentionCount}건</small></span>
+                      <span className="chart-tooltip" aria-hidden="true">{item.name} 언급 {item.mentionCount}건 중 부정 {item.negativeCount}건 · {item.negativeRatio}%<br />전체 채널 목업 집계 · 비율 반올림 표시</span>
+                    </button>)}
+                  </div>
+                  <p className="chart-note">{p.chartNote}</p>
+                </section>
+                <section className="problem-section" aria-label={p.issueTitle}>
+                  <div className="problem-heading"><h3>{p.issueTitle} <span>{matching.length}</span></h3><span className="small-note">{p.issueSortNote}</span></div>
+                  <div className="table-wrap"><table className="problem-table">
+                    <thead><tr><th scope="col">세부 문제</th><th scope="col">운영 항목</th><th scope="col">부정 문장</th><th scope="col">항목 내 비중</th><th scope="col">과제 담기</th></tr></thead>
+                    <tbody>{shown.map(issue => <tr key={keyOf(issue)} className={currentKey === keyOf(issue) ? 'selected' : ''} onClick={() => setIssueKey(keyOf(issue))}>
+                      <td><button type="button" className="issue-button" aria-pressed={currentKey === keyOf(issue)} aria-label={`${issue.topicName} ${issue.name}`} onClick={() => setIssueKey(keyOf(issue))}>{issue.name}</button></td>
+                      <td><span className="category-label">{issue.topicName}</span></td><td className="negative-count">{issue.negativeCount}건</td><td className="share-cell">{issue.shareRatio}%<small>{issue.negativeCount}/{p.topics.find(item => item.name === issue.topicName)?.mentionCount}건</small></td><td><button type="button" className={`scr02-add-task${saved.includes(keyOf(issue)) ? ' added' : ''}`} aria-label={`${issue.topicName} ${issue.name} 과제 담기`} aria-pressed={saved.includes(keyOf(issue))} onClick={event => { event.stopPropagation(); toggleIssueSaved(keyOf(issue)) }}>{saved.includes(keyOf(issue)) ? '✓ 담김' : '+ 과제 담기'}</button></td>
+                    </tr>)}</tbody>
+                  </table></div>
+                  <div className="problem-foot"><span className="small-note">{p.issueFootNote}</span><button type="button" hidden={matching.length <= limit} className={`text-button${expanded ? ' expanded' : ''}`} aria-expanded={expanded} onClick={toggleExpanded}><span>{expanded ? p.collapseLabel : format(p.showAllLabel, { count: matching.length })}</span>{icon('down')}</button></div>
+                </section>
+              </div>
+              <aside className="evidence-panel" aria-label={p.evidenceTitle}>
+                <div className="evidence-heading"><div className="evidence-title-row"><h3>{p.evidenceTitle}</h3><span className="evidence-label">{icon('quote')}{p.evidenceBadge}</span></div><div className="selected-problem"><span className="category-label">{current?.topicName || ''}</span><strong>{current?.name || ''}</strong></div><p className="evidence-description">{current && format(p.evidenceDescriptionFormat, { topic: current.topicName, mentions: currentTopic?.mentionCount ?? '', negative: current.negativeCount })}</p></div>
+                <div className="evidence-toolbar"><p>{p.reviewCountLabel} <strong>{reviews.length}문장</strong></p><select className="sort-select" aria-label="후기 정렬" value={sort} onChange={event => setSort(event.target.value)}><option value="relevance">{p.sortRelevanceLabel}</option><option value="recent">{p.sortRecentLabel}</option></select></div>
+                <div className="review-list" aria-live="polite"><div className="review-group">{reviews.map(review => <article className="review" key={review.rank}>
+                  <div className="review-meta"><div className="source">{review.source}<span className="source-id">{review.sourceId}</span></div><span className="sentiment">{p.negativeBadgeLabel}</span></div>
+                  <blockquote>{review.textBefore}{review.highlight && <mark>{review.highlight}</mark>}{review.textAfter}</blockquote>
+                  <div className="review-footer"><span>{review.date}</span>{originalUrl(review.link) && <a className="review-original" href={originalUrl(review.link)} target="_blank" rel="noopener noreferrer">{p.originalLabel}{icon('external')}</a>}</div>
+                </article>)}</div>{!reviews.length && <p className="scr02-note">선택한 채널의 대표 근거 표본이 없습니다. 다른 채널을 선택해 주세요.</p>}</div>
+                <div className="save-section"><button type="button" className="scr02-evidence-link" disabled={!current} onClick={() => onOpenEvidence?.({ topic: current.topicName, tag: current.name, channel })}>후기 근거 전체 보기(필터·원문) →</button><p className="save-context"><span>{p.saveContextLabel}</span><strong>{current && `${current.topicName} · ${current.name}`}</strong></p><button type="button" className={`button primary save-button${isSaved ? ' saved' : ''}`} disabled={!current} aria-pressed={isSaved} onClick={toggleSaved}>{icon('plus','icon-add')}{icon('check','icon-saved')}<span>{isSaved ? p.savedLabel : p.saveLabel}</span></button><p className="save-disclaimer">{isSaved ? p.savedNote : p.saveNote}</p></div>
+              </aside>
+            </div>
+          </section>
+          <p className="analysis-disclosure">{icon('info')}<span>{p.disclosure}</span></p>
+        </div>
+        <dialog ref={dialogRef} className="operations-basis-dialog" aria-labelledby={`${id}-basis-title`} onCancel={event => { event.preventDefault(); closeBasis() }} onClose={() => setBasisOpen(false)}>
+          <h2 id={`${id}-basis-title`}>{p.basisTitle}</h2><p>{p.basisDetails}</p><button type="button" className="button primary" onClick={closeBasis}>{p.basisConfirmLabel}</button>
+        </dialog>
+      </div>
+    </div>
+  )
+}
+
+
+

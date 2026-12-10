@@ -1,0 +1,154 @@
+
+  .fv-pricing-faq *, .fv-pricing-faq *::before, .fv-pricing-faq *::after { box-sizing: border-box; }
+  .fv-pricing-faq h2, .fv-pricing-faq p { margin: 0; }
+  .fv-pricing-faq svg { display: block; flex-shrink: 0; }
+  .fv-pricing-faq a { text-decoration: none; }
+  .fv-pricing-faq :focus-visible { outline: 3px solid #7845C5FF; outline-offset: 4px; }
+
+  /* 섹션 컨테이너 (데스크탑 패딩) */
+  .fv-pricing-faq .faq-section {
+    width: 100%;
+    padding-top: 100px;
+    padding-bottom: 92px;
+    padding-left: 0px;
+    padding-right: 0px;
+    color: #25282FFF;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+    line-height: 1.6;
+    letter-spacing: -0.025em;
+  }
+
+  /* 제목 영역 */
+  .fv-pricing-faq .section-heading { text-align: center; margin-bottom: 32px; }
+  .fv-pricing-faq .section-kicker {
+    display: block;
+    margin-bottom: 13px;
+    color: #7845C5FF;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+    font-size: 13px;
+    letter-spacing: -0.01em;
+  }
+  .fv-pricing-faq .section-heading h2 {
+    color: #25282FFF;
+    font-family: var(--font-family-heading);
+    font-weight: var(--font-weight-heading);
+    font-size: 34px;
+    line-height: 1.35;
+    letter-spacing: -1.2px;
+  }
+
+  /* 목록 */
+  .fv-pricing-faq .faq-list {
+    max-width: 920px;
+    margin-inline: auto;
+    display: grid;
+    gap: 12px;
+  }
+  .fv-pricing-faq .faq-item {
+    background: #FFFFFFFF;
+    border: 1px solid #E5E7ECFF;
+    border-radius: 8px;
+  }
+  .fv-pricing-faq .faq-item summary {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 22px 25px;
+    cursor: pointer;
+    list-style: none;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+    font-size: 16px;
+    line-height: 1.6;
+    border-radius: 8px;
+  }
+  .fv-pricing-faq .faq-item summary::-webkit-details-marker { display: none; }
+  .fv-pricing-faq .question-mark {
+    color: #7845C5FF;
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+
+  /* 토글 아이콘 (+/-) */
+  .fv-pricing-faq .faq-toggle { position: relative; width: 24px; height: 24px; margin-left: auto; flex-shrink: 0; color: #757B87FF; }
+  .fv-pricing-faq .faq-toggle::before, .fv-pricing-faq .faq-toggle::after { content: ""; position: absolute; background: currentColor; width: 12px; height: 1.5px; top: 11px; left: 6px; }
+  .fv-pricing-faq .faq-toggle::after { transform: rotate(90deg); }
+  .fv-pricing-faq .faq-item[open] .faq-toggle::after { display: none; }
+  .fv-pricing-faq .faq-item[open] summary,
+  .fv-pricing-faq .faq-item[open] .faq-toggle { color: #7845C5FF; }
+
+  /* 답변 */
+  .fv-pricing-faq .faq-answer {
+    margin: 0 25px 22px 52px;
+    padding-top: 16px;
+    border-top: 1px solid #F0EDF4FF;
+    color: #646A76FF;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+    font-size: 14px;
+    line-height: 1.85;
+    word-break: keep-all;
+    white-space: pre-line;
+  }
+
+  /* 하단 문의 */
+  .fv-pricing-faq .faq-bottom {
+    text-align: center;
+    margin-top: 28px;
+    color: #646A76FF;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+    font-size: 13px;
+  }
+  .fv-pricing-faq .text-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 0;
+    color: #7845C5FF;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+    font-size: inherit;
+    cursor: pointer;
+    border-radius: 6px;
+  }
+
+  /* 모바일 */
+  @media (max-width: 767px) {
+    .fv-pricing-faq .faq-section {
+      padding-top: 70px;
+      padding-bottom: 60px;
+      padding-left: 0px;
+      padding-right: 0px;
+    }
+    .fv-pricing-faq .section-heading { margin-bottom: 25px; }
+    .fv-pricing-faq .section-kicker { font-size: 12px; }
+    .fv-pricing-faq .section-heading h2 { font-size: 27px; letter-spacing: -1px; word-break: keep-all; }
+    .fv-pricing-faq .faq-item summary {
+      padding: 19px 17px;
+      gap: 10px;
+      font-size: 14px;
+      word-break: keep-all;
+    }
+    .fv-pricing-faq .question-mark { font-size: 14px; }
+    .fv-pricing-faq .faq-toggle { width: 20px; }
+    .fv-pricing-faq .faq-toggle::before, .fv-pricing-faq .faq-toggle::after { left: 4px; }
+    .fv-pricing-faq .faq-answer {
+      margin: 0 17px 19px 40px;
+      padding-top: 13px;
+      font-size: 13px;
+    }
+    .fv-pricing-faq .faq-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      margin-top: 24px;
+      font-size: 13px;
+    }
+  }
+.fv-pricing-faq .faq-section .faq-bottom { margin-top: 28px; }
+.fv-pricing-faq .text-button { border: 0; background: transparent; }
+@media(max-width:767px) { .fv-pricing-faq .faq-section .faq-bottom { margin-top: 24px; } }

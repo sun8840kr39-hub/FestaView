@@ -1,0 +1,157 @@
+
+  /* 섹션 래퍼: 블록 패딩(데스크톱) */
+  .fv-pricing-comparison .features-section {
+    padding-top: 102px;
+    padding-bottom: 0px;
+    padding-left: 0px;
+    padding-right: 0px;
+    color: #25282FFF;
+    line-height: 1.6;
+    letter-spacing: -0.025em;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+  }
+  .fv-pricing-comparison .features-section *, .fv-pricing-comparison .features-section *::before, .fv-pricing-comparison .features-section *::after { box-sizing: border-box; }
+  .fv-pricing-comparison .features-section h2, .fv-pricing-comparison .features-section p { margin: 0; }
+  .fv-pricing-comparison .features-section svg { display: block; flex-shrink: 0; }
+  .fv-pricing-comparison .features-section :focus-visible { outline: 3px solid #7845C5FF; outline-offset: 4px; }
+
+  .fv-pricing-comparison .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* 섹션 헤딩 */
+  .fv-pricing-comparison .section-kicker {
+    display: block;
+    margin-bottom: 13px;
+    color: #7845C5FF;
+    font-size: 13px;
+    letter-spacing: -0.01em;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+  }
+  .fv-pricing-comparison .section-heading { text-align: center; margin-bottom: 35px; }
+  .fv-pricing-comparison .section-heading h2 {
+    color: #25282FFF;
+    font-size: 34px;
+    line-height: 1.35;
+    letter-spacing: -1.2px;
+    font-family: var(--font-family-heading);
+    font-weight: var(--font-weight-heading);
+  }
+  .fv-pricing-comparison .section-heading p {
+    margin-top: 13px;
+    color: #646A76FF;
+    font-size: 15px;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+  }
+
+  /* 테이블 */
+  .fv-pricing-comparison .table-shell {
+    overflow: hidden;
+    background: #FFFFFFFF;
+    border: 1px solid #E5E7ECFF;
+    border-radius: 8px;
+  }
+  .fv-pricing-comparison .table-scroll { overflow-x: auto; }
+  .fv-pricing-comparison .comparison-table {
+    width: 100%;
+    min-width: 800px;
+    border-collapse: collapse;
+    text-align: center;
+  }
+  .fv-pricing-comparison .comparison-table th, .fv-pricing-comparison .comparison-table td {
+    padding: 21px 18px;
+    border-bottom: 1px solid #E5E7ECFF;
+  }
+  .fv-pricing-comparison .comparison-table thead th {
+    padding-top: 25px;
+    padding-bottom: 25px;
+    background: #FCFCFDFF;
+    color: #25282FFF;
+    font-size: 15px;
+    font-family: var(--font-family-heading);
+    font-weight: var(--font-weight-heading);
+  }
+  .fv-pricing-comparison .comparison-table th:first-child {
+    width: 31%;
+    padding-left: 32px;
+    text-align: left;
+  }
+  .fv-pricing-comparison .comparison-table tbody th {
+    color: #25282FFF;
+    font-size: 14px;
+    font-family: var(--font-family-heading);
+    font-weight: var(--font-weight-heading);
+  }
+  .fv-pricing-comparison .comparison-table td {
+    font-size: 13px;
+    color: #646A76FF;
+    white-space: nowrap;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+  }
+  .fv-pricing-comparison .comparison-table thead .featured-column { color: #7845C5FF; background: #F5F0FCFF; }
+  .fv-pricing-comparison .comparison-table tbody .featured-column { background: #FCFAFFFF; }
+  .fv-pricing-comparison .comparison-table tr:last-child th, .fv-pricing-comparison .comparison-table tr:last-child td { border-bottom: none; }
+  .fv-pricing-comparison .comparison-table .free-value { color: #25282FFF; }
+  .fv-pricing-comparison .comparison-table .dash { color: #9CA1ACFF; }
+
+  /* 각주 */
+  .fv-pricing-comparison .table-footnote {
+    margin-top: 14px;
+    color: #757B87FF;
+    font-size: 12px;
+    line-height: 1.8;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+  }
+
+  /* 모바일 스크롤 안내 (모바일에서만 표시) */
+  .fv-pricing-comparison .mobile-table-hint {
+    display: none;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    margin-bottom: 10px;
+    color: #757B87FF;
+    font-size: 12px;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+  }
+
+  /* 모바일 (< 768px) */
+  @media (max-width: 767px) {
+    .fv-pricing-comparison .features-section {
+      padding-top: 70px;
+      padding-bottom: 0px;
+      padding-left: 0px;
+      padding-right: 0px;
+    }
+    .fv-pricing-comparison .section-kicker { font-size: 12px; }
+    .fv-pricing-comparison .section-heading { margin-bottom: 25px; }
+    .fv-pricing-comparison .section-heading h2 { font-size: 27px; letter-spacing: -1px; word-break: keep-all; }
+    .fv-pricing-comparison .section-heading p { margin-top: 12px; font-size: 14px; word-break: keep-all; }
+    .fv-pricing-comparison .mobile-table-hint { display: flex; }
+    .fv-pricing-comparison .comparison-table th, .fv-pricing-comparison .comparison-table td { padding: 20px 18px; }
+    .fv-pricing-comparison .comparison-table thead th {
+      padding-top: 25px;
+      padding-bottom: 25px;
+      font-size: 15px;
+    }
+    .fv-pricing-comparison .comparison-table th:first-child { padding-left: 22px; }
+    .fv-pricing-comparison .comparison-table tbody th { font-size: 14px; }
+    .fv-pricing-comparison .comparison-table td { font-size: 13px; }
+    .fv-pricing-comparison .table-footnote { font-size: 11px; }
+  }
+
+.fv-pricing-comparison .features-section .table-footnote { margin-top: 14px; }
+.fv-pricing-comparison .features-section .mobile-table-hint { margin-bottom: 10px; }

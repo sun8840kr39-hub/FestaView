@@ -1,0 +1,164 @@
+
+  .fv-home-workspace-cta .cta-wrap {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 48px 0px 48px 0px;
+    line-height: 1.6;
+    word-break: keep-all;
+  }
+  .fv-home-workspace-cta .cta-wrap *, .fv-home-workspace-cta .cta-wrap *::before, .fv-home-workspace-cta .cta-wrap *::after { box-sizing: border-box; }
+  .fv-home-workspace-cta .cta-wrap h2, .fv-home-workspace-cta .cta-wrap p { margin: 0; }
+  .fv-home-workspace-cta .cta-wrap a { color: inherit; text-decoration: none; }
+  .fv-home-workspace-cta .cta-wrap a:focus-visible { outline: 2px solid #7845C5FF; outline-offset: 4px; }
+
+  /* 아이콘 */
+  .fv-home-workspace-cta .icon {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.65;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* 버튼 공통 */
+  .fv-home-workspace-cta .button {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 18px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+    font-size: 13px;
+    line-height: 1.4;
+    white-space: nowrap;
+    transition: background-color 120ms, border-color 120ms, color 120ms;
+  }
+  .fv-home-workspace-cta .button-primary {
+    background: #7845C5FF;
+    color: #FFFFFFFF;
+  }
+  .fv-home-workspace-cta .button-primary:hover { background: #6635AFFF; }
+  .fv-home-workspace-cta .button-secondary {
+    background: #FFFFFFFF;
+    border-color: #E5E7ECFF;
+    color: #25282FFF;
+  }
+  .fv-home-workspace-cta .button-secondary:hover {
+    background: #FCFAFFFF;
+    border-color: #C8B4E4FF;
+  }
+
+  /* 카드 */
+  .fv-home-workspace-cta .workspace-cta {
+    padding: 30px 32px 0;
+    background: #F5F0FCFF;
+    border: 1px solid #E6DCF2FF;
+    border-radius: 8px;
+  }
+  .fv-home-workspace-cta .cta-main {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 30px;
+    padding-bottom: 26px;
+  }
+  .fv-home-workspace-cta .cta-eyebrow {
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+    color: #7845C5FF;
+    font-size: 11px;
+    line-height: 1.6;
+    margin-bottom: 7px;
+  }
+  .fv-home-workspace-cta .cta-title {
+    font-family: var(--font-family-heading);
+    font-weight: var(--font-weight-heading);
+    color: #25282FFF;
+    font-size: 23px;
+    line-height: 1.45;
+    letter-spacing: -.65px;
+    white-space: pre-line;
+  }
+  .fv-home-workspace-cta .cta-desc {
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+    color: #646A76FF;
+    font-size: 13px;
+    line-height: 1.75;
+    margin-top: 9px;
+    white-space: pre-line;
+  }
+  .fv-home-workspace-cta .cta-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    flex-shrink: 0;
+    min-width: 228px;
+  }
+
+  /* 이용 방식 안내 */
+  .fv-home-workspace-cta .cta-plan {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 22px;
+    padding-block: 15px;
+    border-top: 1px solid #E3D8EFFF;
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+    font-size: 12px;
+    color: #646A76FF;
+  }
+  .fv-home-workspace-cta .cta-plan-label { color: #302044FF; }
+  .fv-home-workspace-cta .plan-options {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .fv-home-workspace-cta .plan-options span + span::before {
+    content: "/";
+    color: #B9ABC9FF;
+    margin-right: 12px;
+  }
+
+  /* 모바일 */
+  @media (max-width: 767px) {
+    .fv-home-workspace-cta .cta-wrap {
+      padding: 36px 0px 32px 0px;
+    }
+    .fv-home-workspace-cta .workspace-cta { padding: 23px 20px 0; }
+    .fv-home-workspace-cta .cta-main {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 22px;
+      padding-bottom: 23px;
+    }
+    .fv-home-workspace-cta .cta-title { font-size: 20px; }
+    .fv-home-workspace-cta .cta-desc {
+      font-size: 12px;
+      white-space: normal;
+    }
+    .fv-home-workspace-cta .cta-buttons { min-width: 0; }
+    .fv-home-workspace-cta .cta-plan {
+      gap: 7px;
+      padding-block: 14px;
+      font-size: 11px;
+    }
+    .fv-home-workspace-cta .cta-plan-label { width: 100%; }
+    .fv-home-workspace-cta .plan-options { gap: 8px; }
+    .fv-home-workspace-cta .plan-options span + span::before { margin-right: 8px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fv-home-workspace-cta .button { transition: none; }
+  }
+
+.fv-home-workspace-cta .button:disabled { cursor: default; opacity: 1; }

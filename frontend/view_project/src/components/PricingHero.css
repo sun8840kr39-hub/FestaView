@@ -1,0 +1,18 @@
+.fv-pricing-hero .pricing-hero-wrap { box-sizing: border-box; width: 100%; padding: var(--pricing-paddingTopDesktop) var(--pricing-paddingRightDesktop) var(--pricing-paddingBottomDesktop) var(--pricing-paddingLeftDesktop); color: var(--pricing-titleColor); line-height: 1.6; letter-spacing: -.025em; text-align: center; }
+.fv-pricing-hero *, .fv-pricing-hero *::before, .fv-pricing-hero *::after { box-sizing: border-box; }
+.fv-pricing-hero h1, .fv-pricing-hero p { margin: 0; }
+.fv-pricing-hero .hero-label { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; margin-bottom: var(--pricing-labelMarginBottomDesktop); background: var(--pricing-accentSoftColor); color: var(--pricing-primaryColor); border-radius: 100px; font-size: var(--pricing-labelFontSizeDesktop); font-family: var(--font-family-body); font-weight: var(--font-weight-body); }
+.fv-pricing-hero .hero-label::before { content: ''; width: 5px; height: 5px; background: var(--pricing-primaryColor); border-radius: 50%; }
+.fv-pricing-hero h1 { color: var(--pricing-titleColor); font-size: var(--pricing-titleFontSizeDesktop); line-height: 1.3; letter-spacing: -1.9px; font-family: var(--font-family-heading); font-weight: var(--font-weight-heading); }
+.fv-pricing-hero h1 span { color: var(--pricing-primaryColor); }
+.fv-pricing-hero .hero-description { margin-top: var(--pricing-descriptionMarginTopDesktop); color: var(--pricing-bodyColor); font-size: var(--pricing-descriptionFontSizeDesktop); line-height: 1.8; font-family: var(--font-family-body); font-weight: var(--font-weight-body); }
+/* 原본 상단 여백에는 고정 헤더 높이가 포함됨: 공통 헤더 스페이서 72px 제외 */
+.fv-pricing-page .pricing-hero-wrap { padding-top: calc(var(--pricing-paddingTopDesktop) - 72px); }
+@media (max-width: 767px) {
+  .fv-pricing-hero .pricing-hero-wrap { padding: var(--pricing-paddingTopMobile) var(--pricing-paddingRightMobile) var(--pricing-paddingBottomMobile) var(--pricing-paddingLeftMobile); }
+  .fv-pricing-hero .hero-label { margin-bottom: var(--pricing-labelMarginBottomMobile); font-size: var(--pricing-labelFontSizeMobile); }
+  .fv-pricing-hero h1 { font-size: var(--pricing-titleFontSizeMobile); line-height: 1.4; letter-spacing: -1.2px; }
+  .fv-pricing-hero .hero-description { margin-top: var(--pricing-descriptionMarginTopMobile); font-size: var(--pricing-descriptionFontSizeMobile); line-height: 1.85; word-break: keep-all; }
+  .fv-pricing-hero .hero-description br { display: none; }
+  .fv-pricing-page .pricing-hero-wrap { padding-top: calc(var(--pricing-paddingTopMobile) - 64px); }
+}

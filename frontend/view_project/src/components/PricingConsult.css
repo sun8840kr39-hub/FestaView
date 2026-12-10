@@ -1,0 +1,28 @@
+.fv-pricing-consult, .fv-pricing-consult *, .fv-pricing-consult *::before, .fv-pricing-consult *::after { box-sizing: border-box; }
+.fv-pricing-consult h2, .fv-pricing-consult p { margin: 0; }
+.fv-pricing-consult svg { display: block; flex-shrink: 0; }
+.fv-pricing-consult { width: 100%; padding: var(--consult-paddingTopDesktop) var(--consult-paddingRightDesktop) var(--consult-paddingBottomDesktop) var(--consult-paddingLeftDesktop); line-height: 1.6; letter-spacing: -.025em; }
+.fv-pricing-consult .consult-banner { display: flex; justify-content: space-between; align-items: center; gap: 32px; padding: var(--consult-bannerPaddingVerticalDesktop) var(--consult-bannerPaddingHorizontalDesktop); border: 1px solid var(--consult-bannerBorderColor); border-radius: var(--consult-bannerRadius); background: var(--consult-bannerBgColor); }
+.fv-pricing-consult .consult-content { display: flex; align-items: center; gap: 20px; }
+.fv-pricing-consult .consult-icon { display: grid; place-items: center; width: 52px; height: 52px; flex-shrink: 0; border-radius: 8px; background: var(--consult-iconBgColor); color: var(--consult-iconColor); }
+.fv-pricing-consult .consult-title { font-family: var(--font-family-heading); font-weight: var(--font-weight-heading); font-size: var(--consult-titleFontSizeDesktop); line-height: 1.45; letter-spacing: -.6px; color: var(--consult-titleColor); }
+.fv-pricing-consult .consult-description { margin-top: 7px; font-family: var(--font-family-body); font-weight: var(--font-weight-body); font-size: var(--consult-descriptionFontSizeDesktop); line-height: 1.7; color: var(--consult-bodyColor); white-space: pre-line; }
+.fv-pricing-consult .consult-button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-width: 154px; min-height: 44px; padding: 11px 18px; flex-shrink: 0; border: 1px solid transparent; border-radius: var(--consult-buttonRadius); background: var(--consult-buttonBgColor); color: var(--consult-buttonTextColor); font-family: var(--font-family-body); font-weight: var(--font-weight-body); font-size: var(--consult-buttonFontSize); line-height: 1.4; text-align: center; text-decoration: none; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fv-pricing-consult .consult-button:hover { background: var(--consult-buttonHoverBgColor); }
+.fv-pricing-consult .consult-button:focus-visible { outline: 3px solid var(--consult-buttonBgColor); outline-offset: 4px; }
+.fv-pricing-consult .consult-notice { margin-top: 12px; color: var(--consult-bodyColor); font-size: 13px; }
+@media (min-width: 768px) and (max-width: 1024px) {
+  .fv-pricing-consult .consult-banner { padding: var(--consult-bannerPaddingTablet); gap: 22px; }
+  .fv-pricing-consult .consult-content { gap: 16px; }
+  .fv-pricing-consult .consult-title { font-size: var(--consult-titleFontSizeTablet); }
+  .fv-pricing-consult .consult-description { font-size: var(--consult-descriptionFontSizeTablet); }
+}
+@media (max-width: 767px) {
+  .fv-pricing-consult { padding: var(--consult-paddingTopMobile) var(--consult-paddingRightMobile) var(--consult-paddingBottomMobile) var(--consult-paddingLeftMobile); }
+  .fv-pricing-consult .consult-banner { flex-direction: column; align-items: stretch; gap: 22px; padding: var(--consult-bannerPaddingMobile); }
+  .fv-pricing-consult .consult-content { display: block; }
+  .fv-pricing-consult .consult-icon { width: 40px; height: 40px; margin-bottom: 17px; }
+  .fv-pricing-consult .consult-icon svg { width: 22px; height: 22px; }
+  .fv-pricing-consult .consult-title { font-size: var(--consult-titleFontSizeMobile); line-height: 1.5; word-break: keep-all; }
+  .fv-pricing-consult .consult-description { margin-top: 9px; font-size: var(--consult-descriptionFontSizeMobile); white-space: normal; word-break: keep-all; }
+}

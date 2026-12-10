@@ -1,0 +1,159 @@
+/* 식스샵 CSS 그대로 변환. 홈 히어로 안으로만 범위를 제한했습니다. */
+
+  /* Block wrapper: container padding (desktop) */
+  .fv-home-hero .wrap {
+    padding: var(--hero-paddingTopDesktop) var(--hero-paddingRightDesktop) var(--hero-paddingBottomDesktop) var(--hero-paddingLeftDesktop);
+    font-family: var(--font-ui, 'Pretendard', sans-serif);
+    font-weight: var(--font-weight-body, 400);
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--hero-textColor);
+    box-sizing: border-box;
+  }
+  .fv-home-hero .wrap *, .fv-home-hero .wrap *::before, .fv-home-hero .wrap *::after { box-sizing: border-box; }
+  .fv-home-hero h1, .fv-home-hero p { margin: 0; }
+  .fv-home-hero a { color: inherit; text-decoration: none; }
+  .fv-home-hero a:focus-visible { outline: 2px solid var(--hero-primaryColor); outline-offset: 4px; }
+
+  .fv-home-hero .icon {
+    width: 20px; height: 20px; flex: 0 0 auto;
+    fill: none; stroke: currentColor; stroke-width: 1.65;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+  .fv-home-hero .icon.sm { width: 16px; height: 16px; }
+
+  /* Layout */
+  .fv-home-hero .intro {
+    display: grid;
+    grid-template-columns: 1fr .9fr;
+    align-items: center;
+    gap: var(--hero-columnGapDesktop);
+    word-break: keep-all;
+  }
+
+  /* Eyebrow */
+  .fv-home-hero .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 12px;
+    color: var(--hero-primaryColor);
+    font-size: var(--hero-eyebrowSizeDesktop);
+  }
+
+  /* Title */
+  .fv-home-hero .intro h1 {
+    font-family: var(--font-ui, 'Pretendard', sans-serif);
+    font-weight: var(--font-weight-heading, 600);
+    font-size: var(--hero-titleSizeDesktop);
+    line-height: 1.32;
+    letter-spacing: -1.5px;
+    white-space: pre-line;
+  }
+
+  /* Description + buttons */
+  .fv-home-hero .intro-copy { padding-top: var(--hero-copyTopSpacingDesktop); }
+  .fv-home-hero .intro-copy p {
+    color: var(--hero-secondaryTextColor);
+    font-size: var(--hero-descriptionSizeDesktop);
+    line-height: 1.8;
+  }
+  .fv-home-hero .intro-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--hero-buttonGapDesktop);
+    margin-top: var(--hero-buttonsTopSpacingDesktop);
+  }
+
+  .fv-home-hero .button {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px var(--hero-buttonPaddingInlineDesktop);
+    border: 1px solid transparent;
+    border-radius: var(--hero-buttonRadius);
+    font-size: var(--hero-buttonFontSizeDesktop);
+    line-height: 1.4;
+    white-space: nowrap;
+    transition: background-color 120ms, border-color 120ms, color 120ms;
+  }
+  .fv-home-hero .button-primary {
+    background: var(--hero-primaryColor);
+    color: var(--hero-primaryButtonTextColor);
+  }
+  .fv-home-hero .button-primary:hover { background: var(--hero-primaryHoverColor); }
+  .fv-home-hero .button-secondary {
+    background: var(--hero-secondaryButtonBgColor);
+    border-color: var(--hero-secondaryButtonBorderColor);
+    color: var(--hero-textColor);
+  }
+  .fv-home-hero .button-secondary:hover {
+    background: var(--hero-secondaryButtonHoverBgColor);
+    border-color: var(--hero-secondaryButtonHoverBorderColor);
+  }
+
+  /* Description line breaks only on desktop */
+  @media (min-width: 1025px) {
+    .fv-home-hero .intro-copy p { white-space: pre-line; }
+  }
+
+  /* Tablet */
+  @media (min-width: 640px) and (max-width: 1024px) {
+    .fv-home-hero .intro {
+      gap: var(--hero-columnGapTablet);
+      grid-template-columns: 1fr 1fr;
+    }
+    .fv-home-hero .intro h1 { font-size: var(--hero-titleSizeTablet); }
+    .fv-home-hero .intro-buttons { gap: var(--hero-buttonGapTablet); }
+    .fv-home-hero .button { padding-inline: var(--hero-buttonPaddingInlineTablet); }
+  }
+
+  /* Mobile */
+  @media (max-width: 639px) {
+    .fv-home-hero .wrap {
+      padding: var(--hero-paddingTopMobile) var(--hero-paddingRightMobile) var(--hero-paddingBottomMobile) var(--hero-paddingLeftMobile);
+    }
+    .fv-home-hero .intro { display: block; }
+    .fv-home-hero .eyebrow {
+      font-size: var(--hero-eyebrowSizeMobile);
+      margin-bottom: 10px;
+    }
+    .fv-home-hero .intro h1 {
+      font-size: var(--hero-titleSizeMobile);
+      line-height: 1.4;
+      letter-spacing: -.85px;
+    }
+    .fv-home-hero .intro-copy { padding-top: var(--hero-copyTopSpacingMobile); }
+    .fv-home-hero .intro-copy p { font-size: var(--hero-descriptionSizeMobile); }
+    .fv-home-hero .intro-buttons {
+      margin-top: var(--hero-buttonsTopSpacingMobile);
+      gap: var(--hero-buttonGapMobile);
+    }
+    .fv-home-hero .button {
+      min-height: 42px;
+      padding-inline: var(--hero-buttonPaddingInlineMobile);
+      font-size: var(--hero-buttonFontSizeMobile);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fv-home-hero .button { transition: none; }
+  }
+
+/* 홈 소개: 중앙 제목 중심 배치 */
+.fv-home-hero .wrap { padding-top: 88px; padding-bottom: 80px; }
+.fv-home-hero .intro { display: block; text-align: center; }
+.fv-home-hero .intro-head { max-width: 100%; margin-inline: auto; }
+.fv-home-hero .eyebrow { justify-content: center; margin-bottom: 20px; }
+.fv-home-hero .intro h1 { font-size: 60px; font-weight: 700; line-height: 1.3; letter-spacing: -2px; }
+@media (min-width: 640px) and (max-width: 1024px) {
+  .fv-home-hero .wrap { padding-top: 64px; padding-bottom: 60px; }
+  .fv-home-hero .intro h1 { font-size: 46px; letter-spacing: -1.5px; }
+}
+@media (max-width: 639px) {
+  .fv-home-hero .wrap { padding-top: 48px; padding-bottom: 44px; }
+  .fv-home-hero .eyebrow { margin-bottom: 16px; }
+  .fv-home-hero .intro h1 { font-size: 34px; letter-spacing: -1px; }
+}

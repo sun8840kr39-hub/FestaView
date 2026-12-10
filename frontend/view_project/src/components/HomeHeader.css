@@ -1,0 +1,168 @@
+
+  /* 블록 루트: 설정값을 로컬 CSS 변수로 전달 (데스크탑 기본값) */
+  .fv-home-header .header-block {
+    --primary: #7845C5FF;
+    --primary-hover: #6635AFFF;
+    --primary-soft: #F5F0FCFF;
+    --logo-ink: #302044FF;
+    --text: #25282FFF;
+    --secondary: #646A76FF;
+    --border: #E5E7ECFF;
+    --white: #FFFFFFFF;
+    --button-text: #FFFFFFFF;
+    --button-radius: 6px;
+
+    --hh: 72px;
+    --logo-size: 46px;
+    --brand-fs: 23px;
+    --nav-fs: 14px;
+    --btn-fs: 13px;
+    --pt: 0px;
+    --pb: 0px;
+    --pl: 0px;
+    --pr: 0px;
+
+    font-family: var(--font-family-body);
+    font-weight: var(--font-weight-body);
+    color: var(--text);
+  }
+  /* 모바일 값 (< 768px) */
+  @media (max-width: 767px) {
+    .fv-home-header .header-block {
+      --hh: 64px;
+      --logo-size: 40px;
+      --brand-fs: 20px;
+      --nav-fs: 14px;
+      --btn-fs: 12px;
+      --pt: 0px;
+      --pb: 0px;
+      --pl: 0px;
+      --pr: 0px;
+    }
+  }
+
+  /* 기본 리셋 */
+  .fv-home-header .header-block *, .fv-home-header .header-block *::before, .fv-home-header .header-block *::after { box-sizing: border-box; }
+  .fv-home-header .header-block a { color: inherit; text-decoration: none; }
+  .fv-home-header .header-block button {
+    font: inherit; cursor: pointer; color: inherit; background: none;
+    border: 0; padding: 0; border-radius: var(--button-radius);
+  }
+  .fv-home-header .header-block button, .fv-home-header .header-block a { -webkit-tap-highlight-color: transparent; }
+  .fv-home-header .header-block img { display: block; max-width: 100%; }
+  .fv-home-header .header-block :focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+  .fv-home-header .icon {
+    width: 20px; height: 20px; flex: 0 0 auto; fill: none; stroke: currentColor;
+    stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;
+  }
+
+  /* 고정 모드일 때 공간을 확보하는 스페이서 */
+  .fv-home-header .header-spacer { height: calc(var(--hh) + var(--pt) + var(--pb)); }
+
+  /* 버튼 */
+  .fv-home-header .button {
+    min-height: 40px; display: inline-flex; align-items: center; justify-content: center;
+    gap: 8px; padding: 10px 16px; border: 1px solid transparent;
+    border-radius: var(--button-radius); font-size: var(--btn-fs);
+    line-height: 1.4; white-space: nowrap;
+    transition: background-color 120ms, border-color 120ms, color 120ms;
+  }
+  .fv-home-header .button-primary { background: var(--primary); color: var(--button-text); }
+  .fv-home-header .button-primary:hover { background: var(--primary-hover); }
+  .fv-home-header .button-quiet { color: var(--secondary); padding-inline: 10px; }
+  .fv-home-header .button-quiet:hover { color: var(--primary); background: var(--primary-soft); }
+
+  /* 헤더 */
+  .fv-home-header .site-header {
+    
+    position: fixed;
+    top: 0px;
+    
+    
+    left: 0; right: 0;
+    
+    z-index: 30;
+    width: 100%;
+    height: calc(var(--hh) + var(--pt) + var(--pb));
+    padding: var(--pt) var(--pr) var(--pb) var(--pl);
+    background: var(--white);
+    border-bottom: 1px solid var(--border);
+    font-size: 14px; line-height: 1.6; color: var(--text);
+  }
+  .fv-home-header .header-inner {
+    height: 100%; display: flex; align-items: center;
+    justify-content: space-between; gap: 24px;
+  }
+
+  /* 브랜드 */
+  .fv-home-header .brand { display: inline-flex; align-items: flex-end; gap: 0; flex-shrink: 0; }
+  .fv-home-header .brand-image { width: var(--logo-size); height: var(--logo-size); object-fit: contain; }
+  .fv-home-header .brand-name {
+    font-family: var(--font-family-heading);
+    font-weight: var(--font-weight-heading);
+    font-size: var(--brand-fs); color: var(--logo-ink);
+    line-height: 1; letter-spacing: -.75px;
+    margin: 0 0 calc(var(--brand-fs) * 0.35) -1px;
+  }
+
+  /* 데스크탑 내비게이션 */
+  .fv-home-header .desktop-nav { display: flex; align-items: stretch; height: 100%; gap: 30px; }
+  .fv-home-header .nav-link {
+    position: relative; display: flex; align-items: center;
+    font-size: var(--nav-fs); color: var(--secondary);
+    transition: color 120ms;
+  }
+  .fv-home-header .nav-link:hover, .fv-home-header .nav-link[aria-current="page"] { color: var(--primary); }
+  .fv-home-header .nav-link[aria-current="page"]::after {
+    content: ""; position: absolute; bottom: -1px; height: 2px;
+    left: 0; right: 0; background: var(--primary);
+  }
+
+  /* 우측 액션 */
+  .fv-home-header .header-actions { display: flex; align-items: center; gap: 8px; }
+  .fv-home-header .header-actions .button { min-height: 36px; padding-block: 8px; }
+  .fv-home-header .menu-toggle {
+    display: none; border: 1px solid var(--border);
+    width: 38px; height: 38px; align-items: center; justify-content: center;
+  }
+
+  /* 모바일 내비게이션 */
+  .fv-home-header .mobile-nav {
+    position: absolute; top: 100%; left: 0; right: 0;
+    padding: 12px 24px 20px; background: var(--white);
+    border-bottom: 1px solid var(--border);
+  }
+  .fv-home-header .mobile-nav a { display: block; padding: 12px; border-radius: 6px; font-size: var(--nav-fs); }
+  .fv-home-header .mobile-nav a:hover, .fv-home-header .mobile-nav a[aria-current] { color: var(--primary); background: var(--primary-soft); }
+
+  /* 태블릿 이하: 햄버거 메뉴 */
+  @media (max-width: 1024px) {
+    .fv-home-header .desktop-nav { display: none; }
+    .fv-home-header .header-inner { gap: 12px; }
+    .fv-home-header .header-actions { margin-left: auto; }
+    .fv-home-header .menu-toggle { display: inline-flex; }
+  }
+  /* 데스크탑에서는 모바일 메뉴 숨김 */
+  @media (min-width: 1025px) {
+    .fv-home-header .mobile-nav { display: none; }
+  }
+  /* 모바일 */
+  @media (max-width: 767px) {
+    .fv-home-header .header-inner { gap: 10px; }
+    .fv-home-header .header-actions { gap: 4px; }
+    .fv-home-header .header-actions .button { min-height: 34px; padding: 7px 10px; }
+    .fv-home-header .header-login { display: none; }
+    .fv-home-header .menu-toggle { width: 34px; height: 34px; margin-left: 3px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fv-home-header .header-block *, .fv-home-header .header-block *::before, .fv-home-header .header-block *::after { transition: none !important; animation: none !important; }
+  }
+
+.fv-home-header .mobile-nav { max-height: calc(100dvh - var(--hh)); overflow-y: auto; }
+/* 분석 사이드바와 같은 이미지·비율·글자 기준선 */
+.fv-home-header .brand { align-items: center; gap: 0; white-space: nowrap; }
+.fv-home-header .brand-image { width: 52px; height: 52px; flex-shrink: 0; margin-right: -6px; object-fit: contain; }
+.fv-home-header .brand-name { position: relative; top: 7px; margin: 0; font-family: 'Pretendard', sans-serif; font-size: 26px; font-weight: 600; letter-spacing: -1px; line-height: 1; color: #302044; }
+/* 섹션 공통 컨테이너와 헤더 좌우 기준 정렬 */
+.fv-home-header .header-inner { width: min(1720px, calc(100% - 80px)); margin-inline: auto; }
+@media (max-width: 767px) { .fv-home-header .header-inner { width: calc(100% - 40px); } }

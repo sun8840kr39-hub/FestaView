@@ -1,0 +1,5 @@
+.fv-pricing-page { min-height: calc(100dvh - 72px); background: #F7F8FA; }
+.fv-pricing-container { width: min(1720px, calc(100% - 80px)); margin-inline: auto; padding-inline: 0; box-sizing: border-box; }
+@media (max-width: 767px) { .fv-pricing-page { min-height: calc(100dvh - 64px); } }
+@media (max-width: 767px) { .fv-pricing-container { width: calc(100% - 40px); } }
+

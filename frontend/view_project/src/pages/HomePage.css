@@ -1,0 +1,18 @@
+.fv-home-page { min-height: 100dvh; background: #F7F8FA; }
+.fv-home-container { width: min(1720px, calc(100% - 80px)); margin-inline: auto; padding-inline: 0; box-sizing: border-box; }
+@media (max-width: 767px) { .fv-home-container { width: calc(100% - 40px); } }
+
+/* 마지막 CTA 아래: 이미지의 하단 여백과 오른쪽 링크 위치 */
+.fv-home-footer { min-height: 88px; border-top: 1px solid #E5E7EC; padding: 22px 0 40px; display: flex; justify-content: flex-end; align-items: flex-start; }
+.fv-home-footer nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 24px; }
+.fv-home-footer button { border: 0; background: transparent; padding: 0; font: inherit; font-size: 11px; line-height: 1.6; color: #646A76; opacity: 1; }
+@media (max-width: 767px) { .fv-home-footer { min-height: 88px; padding-bottom: 32px; } .fv-home-footer nav { gap: 16px; } }
+/* 기능 카드와 5단계 안내 사이 간격 */
+.fv-home-page .fv-home-features + .fv-home-flow { margin-top: 48px; }
+@media (max-width: 767px) {
+  .fv-home-page .fv-home-features + .fv-home-flow { margin-top: 36px; }
+}
+/* 고정 헤더 아래에서 이용 안내 시작점 표시 */
+.fv-home-page #usage-guide { scroll-margin-top: 88px; }
+@media (max-width: 767px) { .fv-home-page #usage-guide { scroll-margin-top: 80px; } }
+
