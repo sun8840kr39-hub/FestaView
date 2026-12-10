@@ -707,7 +707,7 @@ dialog::backdrop{background:rgba(37,40,47,.28)}
 const $=id=>document.getElementById(id);
 const icon=(id,extra="")=>`<svg class="icon ${extra}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 const escapeHTML=value=>String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-const baseTasks=[
+const DEMO_TASKS=[
  {id:"parking-wait",category:"주차",name:"혼잡·대기",count:24,total:86,percent:28,status:"검토 중",
   section:"교통·주차 운영",
   plan:"행사장 인근 주차 공간을 활용하고 주요 진입로에 주차 안내 인력을 배치한다.\n주차장 입구에서 이용 가능한 주차 구역을 안내한다.",
@@ -745,28 +745,35 @@ const baseTasks=[
    ["주변에 물어봐도 ","줄을 안내해 주는 분을 찾기 어려웠어요","."]
   ],direction:"대기 시작점과 입장 방향을 명확히 표시하고, 안내 인력 배치와 공통 안내 문구를 검토한다."}
 ];
-const storageKey="festaview-workroom-demo-v1";
+let baseTasks=DEMO_TASKS;
+let storageKey="festaview-workroom-demo-v1";
 const freshState=()=>({
  tasks:baseTasks.map(t=>({id:t.id,status:t.status})),
- selected:["parking-wait","queue-entry"],active:"parking-wait",
- hasDocument:true,customDocument:"",empty:false,draft:""
+ selected:baseTasks===DEMO_TASKS?["parking-wait","queue-entry"]:[...baseTasks].sort((a,b)=>b.count-a.count).slice(0,2).map(t=>t.id),
+ active:baseTasks===DEMO_TASKS?"parking-wait":([...baseTasks].sort((a,b)=>b.count-a.count)[0]||{id:""}).id,actionIds:{},
+ hasDocument:baseTasks===DEMO_TASKS?true:baseTasks.some(t=>t.hasClause),customDocument:"",empty:false,draft:""
 });
 let state=freshState(),storageAvailable=true;
-try{
- const saved=JSON.parse(localStorage.getItem(storageKey)||"null");
- if(saved&&Array.isArray(saved.tasks)){
-  state={...state,...saved};
-  state.tasks=baseTasks.map(base=>{
-   const item=saved.tasks.find(t=>t.id===base.id)||{};
-   return {id:base.id,status:["검토 전","검토 중","검토 완료"].includes(item.status)?item.status:base.status};
-  });
-  state.selected=Array.isArray(saved.selected)?saved.selected.filter(id=>baseTasks.some(t=>t.id===id)):state.selected;
-  if(!baseTasks.some(t=>t.id===state.active))state.active=baseTasks[0].id;
-  state.customDocument=typeof state.customDocument==="string"?state.customDocument:"";
-  state.draft=typeof state.draft==="string"?state.draft:"";
- }
- localStorage.setItem(storageKey,JSON.stringify(state));
-}catch(e){storageAvailable=false}
+function loadState(){
+ state=freshState();
+ try{
+  const saved=JSON.parse(localStorage.getItem(storageKey)||"null");
+  if(saved&&Array.isArray(saved.tasks)){
+   state={...state,...saved};
+   state.tasks=baseTasks.map(base=>{
+    const item=saved.tasks.find(t=>t.id===base.id)||{};
+    return {id:base.id,status:["검토 전","검토 중","검토 완료"].includes(item.status)?item.status:base.status};
+   });
+   state.selected=Array.isArray(saved.selected)?saved.selected.filter(id=>baseTasks.some(t=>t.id===id)):state.selected;
+   if(!baseTasks.some(t=>t.id===state.active))state.active=baseTasks[0]?baseTasks[0].id:"";
+   state.customDocument=typeof state.customDocument==="string"?state.customDocument:"";
+   state.draft=typeof state.draft==="string"?state.draft:"";
+   state.actionIds=state.actionIds&&typeof state.actionIds==="object"?state.actionIds:{};
+  }
+  localStorage.setItem(storageKey,JSON.stringify(state));
+ }catch(e){storageAvailable=false}
+}
+loadState();
 let filter="all",sort="evidence",activeStep="compare",toastTimer,draftTimer;
 function persist(){
  try{localStorage.setItem(storageKey,JSON.stringify(state));storageAvailable=true}
@@ -837,13 +844,13 @@ function renderDetail(){
  $("reviewStatus").value=task.status;
  $("documentContent").hidden=!state.hasDocument;
  $("noDocument").hidden=!!state.hasDocument;
- $("documentName").textContent=state.customDocument?"직접 입력한 운영 정보":"가상 별빛축제 운영계획서.pdf";
- $("documentType").textContent=state.customDocument?"담당자 직접 입력 · 브라우저 저장":"운영계획서 · 데모 예시 문서";
- $("demoDocumentBadge").hidden=!!state.customDocument;
+ $("documentName").textContent=state.customDocument?"직접 입력한 운영 정보":(task.docTitle||"가상 별빛축제 운영계획서.pdf");
+ $("documentType").textContent=state.customDocument?"담당자 직접 입력 · 브라우저 저장":(task.docType||"운영계획서 · 데모 예시 문서");
+ $("demoDocumentBadge").hidden=!!state.customDocument||!!task.fromServer;
  $("documentSection").textContent=state.customDocument?"등록한 운영 정보":task.section;
  $("documentExcerpt").textContent=state.customDocument||task.plan;
- $("documentNote").textContent=state.customDocument?"직접 입력한 정보를 그대로 표시합니다. 자동 문서 분석이나 항목별 AI 대조는 수행되지 않습니다.":"실제 업로드·분석된 문서가 아닌 가상 기획서 예시입니다. 계획에 포함된 내용과 후기에서 드러난 불편을 함께 확인하세요.";
- $("reviewQuotes").innerHTML=task.quotes.map((q,index)=>`<li><p>“${escapeHTML(q[0])}<mark>${escapeHTML(q[1])}</mark>${escapeHTML(q[2])}”</p><small>가상 후기 예시 ${String(index+1).padStart(2,"0")} · ${escapeHTML(task.category)}</small></li>`).join("");
+ $("documentNote").textContent=state.customDocument?"직접 입력한 정보를 그대로 표시합니다. 자동 문서 분석이나 항목별 AI 대조는 수행되지 않습니다.":task.fromServer?"서버 DB(official_docs)에 저장된 공식문서 조항 요약입니다. 후기에서 드러난 불편과 함께 확인하세요.":"실제 업로드·분석된 문서가 아닌 가상 기획서 예시입니다. 계획에 포함된 내용과 후기에서 드러난 불편을 함께 확인하세요.";
+ $("reviewQuotes").innerHTML=task.quotes.map((q,index)=>`<li><p>“${escapeHTML(q[0])}<mark>${escapeHTML(q[1])}</mark>${escapeHTML(q[2])}”</p><small>${task.quoteMeta?escapeHTML(task.quoteMeta[index]||""):"가상 후기 예시 "+String(index+1).padStart(2,"0")} · ${escapeHTML(task.category)}</small></li>`).join("");
  $("gapSummary").textContent=!state.hasDocument
   ?`후기에서 ‘${task.category} · ${task.name}’ 문제가 확인되지만, 기존 계획과의 차이를 검토하려면 기획 자료가 필요합니다.`
   :state.customDocument
@@ -884,6 +891,7 @@ function renderDraft(){
  $("regenerateDraft").disabled=!tasks().some(t=>state.selected.includes(t.id));
 }
 function generateDraft(){
+ if(server.on)return generateDraftServer();
  const selected=tasks().filter(t=>state.selected.includes(t.id));
  if(!selected.length){toast("초안에 포함할 과제를 먼저 선택해 주세요.");return}
  let text="가상 별빛축제 개선 기획안 초안\n\n[가상 축제 · 데모 데이터 / 담당자 검토용 참고 문서]\n이 문서는 가상 과제를 정해진 형식으로 구성한 예시입니다.\n\n";
@@ -920,6 +928,7 @@ const infoContent={
  signup:{title:"회원가입 안내",html:"<p><strong>FestaView</strong>에서 후기 분석부터 개선 과제 검토와 기획 초안 작성까지의 흐름을 경험해 보세요.</p><p>이 단일 화면 데모에는 실제 회원가입 기능이 연결되어 있지 않으며, 계정이나 개인정보를 수집하지 않습니다.</p>"}
 };
 function showInfo(type){
+ if(server.on&&serverInfo(type))return;
  const info=infoContent[type]||infoContent.guide;
  $("dialogTitle").textContent=info.title;$("dialogContent").innerHTML=info.html;
  $("infoDialog").showModal();
@@ -1034,6 +1043,7 @@ $("removeDocument").addEventListener("click",()=>{
 $("chooseFile").addEventListener("click",()=>$("fileInput").click());
 function selectFile(file){
  if(!file)return;
+ if(server.on)return uploadDocServer(file);
  if(!/\.(pdf|hwpx)$/i.test(file.name)){toast("PDF 또는 HWPX 파일을 선택해 주세요.");return}
  $("fileSelection").textContent=`선택한 파일: ${file.name} · 데모이므로 업로드되지 않았습니다.`;
  toast("파일 선택 완료 · 업로드와 내용 분석은 실행되지 않습니다.");
@@ -1070,6 +1080,217 @@ $("copyDraft").addEventListener("click",async()=>{
 });
 window.addEventListener("pagehide",persist);
 updateSidebar();renderAll();
+/* ================================================================
+ * 백엔드(Flask) API 연결
+ * - 서버가 켜져 있으면 DB 데이터로, 꺼져 있으면 기존 데모 데이터로 동작한다.
+ * - 서버 주소 변경: 브라우저 콘솔에서 localStorage.setItem("festaview-api","http://IP:5000") 후 새로고침
+ * ================================================================ */
+const API_BASE=(localStorage.getItem("festaview-api")||"http://127.0.0.1:5000").replace(/\/+$/,"");
+const TOKEN_KEY="festaview-token",PROJECT_KEY="festaview-project";
+const server={on:false,project:null,projects:[],user:null};
+class ApiError extends Error{constructor(message,status){super(message);this.status=status}}
+async function api(path,{method="GET",body,form,timeout=15000}={}){
+ const headers={};
+ const token=localStorage.getItem(TOKEN_KEY);
+ if(token)headers.Authorization="Bearer "+token;
+ if(body!==undefined)headers["Content-Type"]="application/json";
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout);
+ let res;
+ try{
+  res=await fetch(API_BASE+path,{method,headers,body:form||(body!==undefined?JSON.stringify(body):undefined),signal:ctrl.signal});
+ }catch(e){
+  throw new ApiError(e.name==="AbortError"?"서버 응답이 너무 늦습니다. 잠시 후 다시 시도해 주세요.":`서버(${API_BASE})에 연결할 수 없습니다. Flask 서버가 켜져 있는지 확인해 주세요.`,0);
+ }finally{clearTimeout(timer)}
+ let data=null;
+ try{data=await res.json()}catch(e){}
+ if(!res.ok||!data||data.ok===false){
+  if(res.status===401&&token&&!path.startsWith("/api/auth/login")){localStorage.removeItem(TOKEN_KEY);server.user=null;renderAccount()}
+  throw new ApiError((data&&data.error?data.error+(data.detail&&data.detail!==data.error?` (${data.detail})`:""):`요청 실패 (HTTP ${res.status})`),res.status);
+ }
+ return data;
+}
+const shorten=(text,max=160)=>{const t=String(text||"").replace(/\s+/g," ").trim();return t.length>max?t.slice(0,max-1)+"…":t};
+
+/* compare 응답(운영항목 4개) → 화면 과제 목록(운영항목 × 부정 태그) */
+function tasksFromCompare(data){
+ const list=[];
+ data.categories.forEach(c=>{
+  const st=c.review_stats,clauses=c.official_clauses||[];
+  const plan=clauses.length
+   ?clauses.map(d=>`${d.clause_summary}${d.page_ref?` (${d.page_ref})`:""}`).join("\n")
+   :"이 운영 항목에 연결된 공식문서 조항이 없습니다. ‘자료 등록’에서 기획서를 올리면 이곳에 표시됩니다.";
+  const negReviews=(c.reviews||[]).filter(r=>r.sentiment==="부정");
+  c.top_negative_tags.forEach(t=>{
+   let quotes=negReviews.filter(r=>r.tag_id===t.tag_id);
+   if(!quotes.length)quotes=negReviews;
+   quotes=quotes.slice(0,3);
+   list.push({
+    id:`${c.category_id}:${t.tag_id}`,fromServer:true,categoryId:c.category_id,hasClause:clauses.length>0,
+    category:c.category_name,name:t.tag_name,count:t.count,total:st.total,
+    percent:st.total?Math.round(t.count/st.total*100):0,status:"검토 전",
+    section:clauses[0]?clauses[0].title:c.category_name+" 운영",
+    docTitle:clauses[0]?clauses[0].title:"등록된 공식문서 없음",
+    docType:clauses[0]?`공식문서${clauses[0].year?" · "+clauses[0].year+"년":""}${clauses.length>1?` 외 ${clauses.length-1}건`:""}`:"서버 DB",
+    plan,
+    gap:c.has_gap
+     ?`‘${c.category_name}’ 후기는 부정(${st.negative}건)이 긍정(${st.positive}건)보다 많지만 공식문서에 이 항목 계획이 없습니다.`
+     :`${c.category_name} 후기 ${st.total}건 중 부정 ${st.negative}건(${st.negative_pct}%)이며, 그중 ‘${t.tag_name}’ 불편이 ${t.count}건입니다. 공식문서 계획으로 충분한지 검토하세요.`,
+    quotes:quotes.map(r=>[shorten(r.content),"",""]),
+    quoteMeta:quotes.map(r=>`${r.source||"출처 미상"} · ${r.created_at||""} · ${r.review_id}`),
+    direction:"‘초안 작성’을 누르면 서버가 공식문서 조항과 부정 후기를 바탕으로 보완 방향을 만듭니다."
+   });
+  });
+ });
+ return list;
+}
+function setHeaderTexts(){
+ const name=server.on&&server.project?server.project.festival_name:"가상 별빛축제";
+ const crumb=document.querySelector(".breadcrumb .current");if(crumb)crumb.textContent=name;
+ const sel=document.querySelector(".project-selector");
+ if(sel){[...sel.childNodes].forEach(n=>{if(n.nodeType===3&&n.textContent.trim())n.textContent=" "+name+" "});sel.setAttribute("aria-label",name+" 프로젝트 목록 및 전환")}
+ const badge=document.querySelector(".page-meta .badge");
+ if(badge)badge.textContent=server.on?"서버 연결됨 · DB 데이터":"가상 축제 · 데모 데이터";
+ if(server.on)$("globalSaveStatus").textContent="데이터: 서버 / 검토 상태: 이 브라우저";
+}
+async function loadProject(projectId){
+ const data=await api(`/api/projects/${encodeURIComponent(projectId)}/compare?sample=20&sentiment=${encodeURIComponent("부정")}`);
+ server.project=data.project;
+ localStorage.setItem(PROJECT_KEY,projectId);
+ baseTasks=tasksFromCompare(data);
+ storageKey="festaview-workroom-"+projectId;
+ loadState();
+ renderAll();setHeaderTexts();
+ return data;
+}
+async function connectServer(){
+ try{
+  await api("/api/health",{timeout:4000});
+  const list=await api("/api/projects");
+  server.projects=list.data||[];
+  if(!server.projects.length){toast("서버에 프로젝트가 없어 데모 데이터로 표시합니다.");return}
+  server.on=true;
+  const saved=localStorage.getItem(PROJECT_KEY);
+  const pick=server.projects.find(p=>p.project_id===saved)||server.projects.find(p=>p.project_id==="PRJ_REAL_01")||server.projects[0];
+  await loadProject(pick.project_id);
+  toast(`서버 연결됨 · ${server.project.festival_name} 데이터를 불러왔습니다.`);
+ }catch(e){
+  server.on=false;baseTasks=DEMO_TASKS;storageKey="festaview-workroom-demo-v1";
+  console.warn("[FestaView] 서버 연결 실패 → 데모 모드",e);
+  toast("서버에 연결하지 못해 데모 데이터로 표시합니다.");
+ }
+ if(localStorage.getItem(TOKEN_KEY)){
+  try{server.user=(await api("/api/auth/me")).user}
+  catch(e){if(e.status===401)toast("로그인이 만료되었습니다. 다시 로그인해 주세요.")}
+ }
+ renderAccount();
+}
+
+/* ---------- 초안 생성: POST /api/projects/<id>/actions/generate ---------- */
+let generating=false;
+async function generateDraftServer(){
+ if(generating)return;
+ const selected=tasks().filter(t=>state.selected.includes(t.id));
+ if(!selected.length){toast("초안에 포함할 과제를 먼저 선택해 주세요.");return}
+ const categoryIds=[...new Set(selected.map(t=>t.categoryId))];
+ generating=true;$("generateDraft").disabled=true;$("regenerateDraft").disabled=true;
+ toast(`서버에서 초안을 만드는 중입니다… (${categoryIds.length}개 운영 항목)`);
+ let text=`${server.project.festival_name} 개선 기획안 초안\n프로젝트: ${server.project.title}\n\n`;
+ let ok=0;
+ for(const [index,cid] of categoryIds.entries()){
+  const picked=selected.filter(t=>t.categoryId===cid);
+  try{
+   const res=await api(`/api/projects/${encodeURIComponent(server.project.project_id)}/actions/generate`,{method:"POST",body:{category_id:cid,action_id:state.actionIds[cid]||undefined},timeout:120000});
+   const r=res.result;ok++;state.actionIds[cid]=res.action_id; // 다시 만들면 같은 과제를 덮어써 DB에 중복 저장되지 않게
+   text+=`${index+1}. ${res.category_name} — ${r.action_title}\n`;
+   text+=`(선택한 과제: ${picked.map(t=>t.name).join(", ")})\n`;
+   text+=`■ 후기 근거\n${r.issue_evidence}\n`;
+   text+=`■ 보완 초안\n${r.ai_draft}\n`;
+   if(r.improvement_candidates&&r.improvement_candidates.length)text+=`■ 개선 후보\n${r.improvement_candidates.map(v=>"- "+v).join("\n")}\n`;
+   if(r.extra_check_needed&&r.extra_check_needed.length)text+=`■ 추가 확인 자료\n${r.extra_check_needed.map(v=>"- "+v).join("\n")}\n`;
+   text+=`(생성 방식: ${res.generator==="fallback_template"?"기본 템플릿":"AI"} · 저장 ID ${res.action_id})\n\n`;
+  }catch(e){
+   text+=`${index+1}. ${picked[0].category} — 생성 실패: ${e.message}\n\n`;
+  }
+ }
+ text+="[추가 검토 사항]\n세부 실행 범위, 담당 부서, 일정, 필요 자원은 기존 기획서와 현장 여건을 확인한 후 작성해 주세요.";
+ generating=false;
+ state.draft=text;persist();renderDraft();updateCounts();setStep("draft");
+ toast(ok===categoryIds.length?"서버에서 초안을 만들었습니다.":`일부 항목 생성에 실패했습니다 (${ok}/${categoryIds.length}).`);
+}
+
+/* ---------- 기획서 업로드: POST /api/projects/<id>/docs (multipart) ---------- */
+async function uploadDocServer(file){
+ if(!/\.(pdf|hwpx|txt)$/i.test(file.name)){toast("PDF, HWPX 또는 TXT 파일을 선택해 주세요.");return}
+ if(file.size>10*1024*1024){toast("파일은 10MB 이하만 올릴 수 있습니다.");return}
+ $("fileSelection").textContent=`업로드 중: ${file.name}`;
+ const form=new FormData();form.append("file",file);form.append("title",file.name);
+ try{
+  const res=await api(`/api/projects/${encodeURIComponent(server.project.project_id)}/docs`,{method:"POST",form,timeout:60000});
+  $("fileSelection").textContent=`업로드 완료: ${file.name} · ${res.saved_count}개 조항으로 저장됨`;
+  await loadProject(server.project.project_id);
+  toast("기획서를 등록하고 대조 결과를 새로 불러왔습니다.");
+ }catch(e){
+  $("fileSelection").textContent=`업로드 실패: ${e.message}`;toast(e.message);
+ }
+}
+
+/* ---------- 로그인·회원가입·계정·프로젝트 대화상자 ---------- */
+function renderAccount(){
+ const u=server.user;
+ const copy=document.querySelector(".account .account-copy");
+ const avatar=document.querySelector(".account .avatar");
+ if(copy)copy.innerHTML=u?`${escapeHTML(u.name)}<small>${escapeHTML(u.org_name||u.email)}</small>`:"김기획 담당자<small>축제 기획팀 · 데모 계정</small>";
+ if(avatar)avatar.textContent=u?String(u.name||"?").slice(0,1):"김";
+ const auth=document.querySelector(".auth-actions");
+ if(auth)auth.hidden=!!u;
+}
+function authForm(mode){
+ const signup=mode==="signup";
+ $("dialogTitle").textContent=signup?"회원가입":"로그인";
+ $("dialogContent").innerHTML=`<form id="authForm" style="display:grid;gap:10px">
+  ${signup?'<label>이름<input name="name" required maxlength="50" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:6px"></label>':""}
+  <label>이메일<input name="email" type="email" required autocomplete="username" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:6px"></label>
+  <label>비밀번호${signup?" (8자 이상)":""}<input name="password" type="password" required minlength="${signup?8:1}" autocomplete="${signup?"new-password":"current-password"}" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:6px"></label>
+  <p id="authError" style="color:var(--negative)" hidden></p>
+  <button class="btn primary" type="submit">${signup?"가입하기":"로그인"}</button>
+ </form>`;
+ $("infoDialog").showModal();
+ $("authForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const f=new FormData(e.target),body=Object.fromEntries(f.entries());
+  const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;
+  try{
+   const res=await api(signup?"/api/auth/signup":"/api/auth/login",{method:"POST",body});
+   localStorage.setItem(TOKEN_KEY,res.token);server.user=res.user;renderAccount();
+   $("infoDialog").close();toast(`${res.user.name} 님, ${signup?"가입을 환영합니다":"로그인했습니다"}.`);
+  }catch(err){$("authError").textContent=err.message;$("authError").hidden=false;btn.disabled=false}
+ });
+}
+function serverInfo(type){
+ if(type==="login"||type==="signup"){authForm(type);return true}
+ if(type==="account"&&server.user){
+  const u=server.user;
+  $("dialogTitle").textContent="계정 정보";
+  $("dialogContent").innerHTML=`<p><strong>${escapeHTML(u.name)}</strong><br>${escapeHTML(u.email)}${u.org_name?" · "+escapeHTML(u.org_name):""}</p><p>요금제: ${escapeHTML(u.plan_type||"-")} · 가입일 ${escapeHTML(u.created_at||"-")}</p><button class="btn" id="logoutButton" style="margin-top:12px">로그아웃</button>`;
+  $("infoDialog").showModal();
+  $("logoutButton").addEventListener("click",()=>{localStorage.removeItem(TOKEN_KEY);server.user=null;renderAccount();$("infoDialog").close();toast("로그아웃했습니다.")});
+  return true;
+ }
+ if(type==="account"){authForm("login");return true}
+ if(type==="project"){
+  $("dialogTitle").textContent="프로젝트 목록";
+  $("dialogContent").innerHTML=server.projects.map(p=>`<p><button class="text-button" data-project="${escapeHTML(p.project_id)}" style="text-align:left"><strong>${escapeHTML(p.festival_name)}</strong>${p.project_id===server.project.project_id?" <span class='badge'>현재</span>":""}<br><small>${escapeHTML(p.title)} · ${escapeHTML(p.stage||"")}</small></button></p>`).join("");
+  $("infoDialog").showModal();
+  $("dialogContent").querySelectorAll("[data-project]").forEach(b=>b.addEventListener("click",async()=>{
+   $("infoDialog").close();
+   try{await loadProject(b.dataset.project);toast(`${server.project.festival_name} 프로젝트로 전환했습니다.`)}
+   catch(e){toast(e.message)}
+  }));
+  return true;
+ }
+ return false;
+}
+connectServer();
 })();
 </script>
 
