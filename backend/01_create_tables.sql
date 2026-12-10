@@ -1,6 +1,6 @@
 -- =====================================================================
 -- 얼렁뚝딱 웹서비스 DB (MySQL 8.0용) - 01_create_tables.sql
--- 기준: 팀 schema.sql(SQLite/PostgreSQL 호환)의 테이블명·컬럼명·ID 규칙
+-- 기준: FestaView MySQL 8.0 공식 9테이블 스키마(테이블명·컬럼명·ID 규칙)
 -- 변경: TEXT PK -> VARCHAR, 불리언 -> TINYINT(1), 날짜 -> DATE/DATETIME, utf8mb4
 -- schema.sql과 다른 점(의도적):
 --   1) reviews.tag_id NULL 허용  (상주 실제 데이터 314건 중 세부태그 미분류 문장이 있어서. 분석서 요구사항⑩과 같음)
