@@ -1,3 +1,4 @@
+import ContextTaskList from '../components/ContextTaskList'
 import { useAnalysisBasketSnapshot, connectProjectTasks, disconnectProjectTask, selectedEvidenceRequests } from '../services/analysisBasket'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
@@ -46,6 +47,7 @@ export default function WorkspacePage() {
   return <div className="fv-workroom">
     <header className="page-heading"><div><h1>내 축제 작업실</h1><p>방문객 후기에서 찾은 개선 과제를 검토하고 기획에 반영하세요.</p></div>
       <button className="btn primary" onClick={() => setCreating(value => !value)}>＋ 새 프로젝트</button></header>
+    <ContextTaskList />
     {error && <p className="wr-error" role="alert">{error} <button className="text-button" onClick={() => setRetry(value => value + 1)}>다시 시도</button></p>}
     {creating && <form className="panel wr-create" onSubmit={createProject} aria-label="새 프로젝트 생성">
       <h2>새 프로젝트</h2><label>프로젝트 이름<input required maxLength={200} value={title} onChange={event => setTitle(event.target.value)} placeholder="예: 상주곶감축제 운영계획 검토" /></label>

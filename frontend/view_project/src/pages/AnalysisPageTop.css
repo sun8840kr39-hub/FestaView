@@ -18,3 +18,10 @@
 .evidence-pages { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 18px 0; font-size: 13px; }
 .evidence-pages button { border: 1px solid #E5E7EC; border-radius: 6px; padding: 8px 12px; background: #FFF; color: #7845C5; cursor: pointer; }
 .evidence-pages button:disabled { opacity: .4; cursor: default; }
+/* Give the independent all-festival analysis its own breathing room. */
+.fv-analysis-stack > #analysis-timing { margin-top: 56px; }
+.fv-analysis-stack { padding-bottom: 80px; }
+@media (max-width: 767px) {
+  .fv-analysis-stack > #analysis-timing { margin-top: 36px; }
+  .fv-analysis-stack { padding-bottom: 56px; }
+}

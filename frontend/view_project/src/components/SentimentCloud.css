@@ -1,0 +1,77 @@
+.analysis-section-nav { position: sticky; top: 0; z-index: 12; display: flex; gap: 24px; padding: 0 20px; background: #ffffffed; backdrop-filter: blur(8px); border: 1px solid #e5e7ec; border-radius: 8px; }
+.analysis-section-nav a { display: block; padding: 16px 4px; border-bottom: 2px solid transparent; text-decoration: none; color: #646a76; font-size: 14px; }
+.analysis-section-nav a[aria-current] { color: #7845c5; border-color: #7845c5; font-weight: 600; }
+.fv-analysis-section { scroll-margin-top: 75px; min-width: 0; }
+.fv-sentiment-cloud { padding: 26px; border: 1px solid #e5e7ec; border-radius: 8px; background: #fff; color: #25282f; }
+.fv-sentiment-cloud > header { display: flex; justify-content: space-between; gap: 20px; align-items: center; }
+.fv-sentiment-cloud h2 { margin: 6px 0 8px; font-size: 21px; }.fv-sentiment-cloud h3 { font-size: 14px; margin: 0 0 14px; }
+.fv-sentiment-cloud p { margin: 0; color: #757b87; font-size: 13px; line-height: 1.8; }
+.fv-sentiment-cloud .cloud-kicker { font-size: 12px; color: #7845c5; }
+.fv-sentiment-cloud label { display: grid; gap: 7px; font-size: 12px; color: #646a76; min-width: 160px; }
+.fv-sentiment-cloud select { min-height: 40px; padding: 8px 12px; border: 1px solid #e5e7ec; background: #fff; border-radius: 6px; color: #25282f; }
+.fv-sentiment-cloud .cloud-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 22px 0; font-size: 11px; color: #757b87; flex-wrap: wrap; }
+.fv-sentiment-cloud .cloud-toolbar button { padding: 8px 15px; border: 1px solid #e5e7ec; background: #fff; color: #646a76; cursor: pointer; }.fv-sentiment-cloud .cloud-toolbar button[aria-pressed=true] { background: #f5f0fc; color: #7845c5; border-color: #7845c5; }
+.fv-sentiment-cloud .cloud-layout { display: grid; grid-template-columns: minmax(0,1fr) 240px; gap: 28px; }
+.fv-sentiment-cloud .cloud-words { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; align-items: center; gap: 10px 19px; min-height: 290px; padding: 28px; background: #fafbfd; border-radius: 8px; }
+.fv-sentiment-cloud .cloud-words button { border: none; padding: 3px; background: transparent; font-family: inherit; font-weight: 600; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; }
+.fv-sentiment-cloud .word-positive { color: #477eaf; }.fv-sentiment-cloud .word-negative { color: #c47b46; }
+.fv-sentiment-cloud .cloud-words button:hover { text-decoration: underline; text-underline-offset: 7px; }
+.fv-sentiment-cloud button:focus-visible,.analysis-section-nav a:focus-visible { outline: 2px solid #7845c5; outline-offset: 4px; border-radius: 3px; }
+.fv-sentiment-cloud .cloud-ranking { padding: 18px 0; }.fv-sentiment-cloud ol { list-style-position: inside; padding: 0; margin: 0; }.fv-sentiment-cloud li { border-bottom: 1px solid #edf0f4; font-size: 12px; color: #757b87; }
+.fv-sentiment-cloud li button { width: 88%; padding: 13px 0; background: transparent; border: 0; color: #25282f; cursor: pointer; display: inline-flex; justify-content: space-between; gap: 8px; text-align: left; }
+.fv-sentiment-cloud small { font-size: 10px; margin-left: 6px; color: #757b87; font-weight: 400; }
+.fv-sentiment-cloud .cloud-footnote { margin-top: 18px; font-size: 11px; }.fv-sentiment-cloud .cloud-empty { padding: 70px 10px; text-align: center; }
+.fv-term-sheet .term-context { color: #7845c5; font-size: 13px; }.fv-term-sheet .term-note { color: #757b87; font-size: 12px; line-height: 1.7; }
+@media(max-width:767px) { .fv-sentiment-cloud { padding: 18px; }.fv-sentiment-cloud > header { flex-direction: column; align-items: stretch; }.fv-sentiment-cloud .cloud-layout { grid-template-columns: 1fr; gap: 14px; }.fv-sentiment-cloud .cloud-words { padding: 20px 10px; gap: 10px 13px; }.analysis-section-nav { gap: 18px; padding: 0 12px; }.analysis-section-nav a { font-size: 13px; } }
+
+/* Compact, centred word collage with measured, non-overlapping positions. */
+.fv-sentiment-cloud .cloud-words.cloud-collage { position: relative; display: block; height: 340px; min-height: 340px; padding: 0; background: radial-gradient(ellipse at center, #f6f3fc 0%, #fcfcfe 55%, #fff 78%); overflow: visible; }
+.fv-sentiment-cloud .cloud-collage button { line-height: 1.15; padding: 0; white-space: nowrap; letter-spacing: -0.035em; transition: color .15s ease; border-radius: 3px; }
+.fv-sentiment-cloud .cloud-collage button:hover { text-decoration: none; background: #7845c50b; }
+.fv-sentiment-cloud .cloud-words.cloud-fallback { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; align-content: center; }
+.fv-sentiment-cloud .cloud-layout { align-items: center; }
+.fv-sentiment-cloud .cloud-ranking { border-left: 1px solid #edf0f4; padding-left: 24px; }
+@media(max-width:767px) { .fv-sentiment-cloud .cloud-words.cloud-collage { height: 300px; min-height: 300px; }.fv-sentiment-cloud .cloud-ranking { border-left: none; border-top: 1px solid #edf0f4; padding: 18px 0 0; } }
+/* Instant count tooltip, also visible for keyboard focus. */
+.fv-sentiment-cloud .cloud-collage button { position: relative; }
+.fv-sentiment-cloud .cloud-collage button:hover,
+.fv-sentiment-cloud .cloud-collage button:focus-visible { z-index: 5; }
+.fv-sentiment-cloud .cloud-collage button::after {
+  content: attr(data-tooltip); position: absolute; left: 50%; bottom: calc(100% + 9px);
+  transform: translateX(-50%); padding: 7px 11px; background: #302b3b; color: #fff;
+  border-radius: 5px; box-shadow: 0 3px 12px #21182d24; font-size: 12px;
+  font-weight: 400; line-height: 1.5; letter-spacing: 0; white-space: nowrap;
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .12s ease;
+}
+.fv-sentiment-cloud .cloud-collage button::before {
+  content: ''; position: absolute; left: 50%; bottom: calc(100% + 1px);
+  transform: translateX(-50%); border: 4px solid transparent; border-top-color: #302b3b;
+  opacity: 0; visibility: hidden; pointer-events: none;
+}
+.fv-sentiment-cloud .cloud-collage button:hover::after,
+.fv-sentiment-cloud .cloud-collage button:hover::before,
+.fv-sentiment-cloud .cloud-collage button:focus-visible::after,
+.fv-sentiment-cloud .cloud-collage button:focus-visible::before { opacity: 1; visibility: visible; }
+@media(prefers-reduced-motion:reduce) { .fv-sentiment-cloud .cloud-collage button::after { transition: none; } }
+/* Slow, tiny movement within the spacing reserved by the collage layout. */
+.fv-sentiment-cloud .cloud-collage button {
+  animation: fv-cloud-float var(--float-duration, 9s) ease-in-out var(--float-delay, 0s) infinite;
+}
+@keyframes fv-cloud-float {
+  0%, 100% { transform: translate(0, 0); }
+  45% { transform: translate(var(--float-x, 1px), var(--float-y, -1.5px)); }
+  75% { transform: translate(0, var(--float-y, -1.5px)); }
+}
+.fv-sentiment-cloud .cloud-collage:has(button:hover) button,
+.fv-sentiment-cloud .cloud-collage:focus-within button { animation-play-state: paused; }
+@media(prefers-reduced-motion: reduce) {
+  .fv-sentiment-cloud .cloud-collage button { animation: none; }
+}
+/* Keep expression controls together below the description. */
+.fv-sentiment-cloud .cloud-toolbar { justify-content: flex-start; align-items: flex-start; flex-direction: column; gap: 10px; }
+.fv-sentiment-cloud .cloud-filter-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.fv-sentiment-cloud .cloud-filter-controls label { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; }
+.fv-sentiment-cloud .cloud-filter-controls select { min-width: 140px; height: 38px; min-height: 38px; }
+.fv-sentiment-cloud .cloud-filter-controls [role=group] { display: flex; }
+.fv-sentiment-cloud .cloud-filter-controls button { min-height: 38px; }
+@media(max-width:480px) { .fv-sentiment-cloud .cloud-filter-controls { gap: 10px; }.fv-sentiment-cloud .cloud-filter-controls label { width: 100%; }.fv-sentiment-cloud .cloud-filter-controls select { flex: 1; } }

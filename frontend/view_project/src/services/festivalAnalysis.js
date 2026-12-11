@@ -1,15 +1,17 @@
+import { enrichReviewHighlights } from './reviewHighlights'
 import { getApi } from './api'
 export async function loadFestivalAnalysis(festival_id, signal) {
   const base = `/festivals/${encodeURIComponent(festival_id)}`
   const summary = await getApi(`${base}/summary`, signal)
   const first = await getApi(`${base}/reviews?limit=100&offset=0`, signal)
   const reviews = [...first.data]
-  for (let offset = 100; offset < first.total; offset += 100) {
+  for (let offset = 100; offset < first.total && !first.guest_limited; offset += 100) {
     const page = await getApi(`${base}/reviews?limit=100&offset=${offset}`, signal)
     reviews.push(...page.data)
   }
-  if (new Set(reviews.map(item => item.review_id)).size !== first.total) throw new Error('조회 중 자료가 변경됐습니다. 다시 시도해 주세요.')
-  return { summary, reviews, available_sources: first.available_sources || [] }
+  const expected = first.guest_limited ? Math.min(first.limit, first.total) : first.total
+  if (new Set(reviews.map(item => item.review_id)).size !== expected) throw new Error('조회 중 자료가 변경됐습니다. 다시 시도해 주세요.')
+  return { summary, reviews: await enrichReviewHighlights(reviews, signal), available_sources: first.available_sources || [] }
 }
 export function operationsView(defaults, summary, reviews) {
   const topics = summary.categories.map(item => ({ ...item, name: item.category_name, mentionCount: item.total, negativeCount: item.negative, negativeRatio: item.negative_pct }))

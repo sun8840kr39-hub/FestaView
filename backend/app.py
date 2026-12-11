@@ -1544,5 +1544,8 @@ from analytics import register_analytics
 register_analytics(app, get_cursor, _optional_auth_user_id, GUEST_REVIEW_LIMIT)
 
 
+from timing_global import register_global_timing
+register_global_timing(app, get_cursor, _optional_auth_user_id)
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=int(os.getenv("PORT", "5000")), debug=True)

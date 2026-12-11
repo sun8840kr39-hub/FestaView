@@ -1,0 +1,16 @@
+.fv-review-highlight mark.fv-sentiment-positive {
+  background: #e3effc;
+  color: #245785;
+}
+.fv-review-highlight mark.fv-sentiment-negative {
+  background: #fff0e2;
+  color: #934b24;
+}
+.fv-review-highlight mark.fv-sentiment-positive,
+.fv-review-highlight mark.fv-sentiment-negative {
+  padding: 0 1px;
+  border-radius: 2px;
+  font-weight: inherit;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}

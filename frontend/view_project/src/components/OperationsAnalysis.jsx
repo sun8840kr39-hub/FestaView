@@ -1,3 +1,4 @@
+import ReviewHighlight from './ReviewHighlight'
 import { BASKET_EVENT } from '../services/analysisBasket'
 import AppLink from '../utils/AppLink'
 import { useAuth } from '../services/auth'
@@ -139,7 +140,7 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
                 <div className="evidence-toolbar"><p>{p.reviewCountLabel} <strong>{reviews.length}문장</strong>{reviews.length > 0 && <span> · {reviewPage}/{reviewPageCount} 페이지</span>}</p><select className="sort-select" aria-label="후기 정렬" value={sort} onChange={event => setSort(event.target.value)}><option value="relevance">{p.sortRelevanceLabel}</option><option value="recent">{p.sortRecentLabel}</option></select></div>
                 <div className="review-list" aria-live="polite"><div className="review-group">{pageReviews.map(review => <article className="review" key={review.rank}>
                   <div className="review-meta"><div className="source">{review.source}<span className="source-id">{review.sourceId}</span></div><span className="sentiment">{p.negativeBadgeLabel}</span></div>
-                  <blockquote>{review.textBefore}{review.highlight && <mark>{review.highlight}</mark>}{review.textAfter}</blockquote>
+                  <blockquote><ReviewHighlight highlights={review.highlights} text={review.content ?? `${review.textBefore || ''}${review.highlight || ''}${review.textAfter || ''}`} /></blockquote>
                   <div className="review-footer"><span>{review.date}</span>{originalUrl(review.link) && <AppLink className="review-original" href={originalUrl(review.link)} target="_blank" rel="noopener noreferrer">{p.originalLabel}{icon('external')}</AppLink>}</div>
                 </article>)}</div>{!reviews.length && <p className="scr02-note">선택한 채널의 후기가 없습니다. 다른 채널을 선택해 주세요.</p>}</div>
                 {reviewPageCount > 1 && <nav className="review-pagination" aria-label="방문 후기 페이지">
