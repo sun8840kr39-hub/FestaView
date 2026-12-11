@@ -42,7 +42,7 @@ PROVIDERS = {
         "authorize_url": "https://kauth.kakao.com/oauth/authorize",
         "token_url": "https://kauth.kakao.com/oauth/token",
         "userinfo_url": "https://kapi.kakao.com/v2/user/me",
-        "scope": "profile_nickname account_email",
+        "scope": "profile_nickname",
     },
     "naver": {
         "label": "Naver",
