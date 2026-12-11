@@ -19,7 +19,7 @@ class Cursor:
  def execute(self,sql,params=()):
   sql=' '.join(sql.split()); self.rows=[]
   if sql.startswith(('INSERT','UPDATE')): writes.append((sql,params));return
-  if 'FROM projects p' in sql:self.rows=[{'project_id':'PROJECT','festival_id':'FEST_A','festival_name':'검증 축제','stage':'대조'}]
+  if 'FROM projects p' in sql:self.rows=[{'project_id':'PROJECT','user_id':'USER_TEST','festival_id':'FEST_A','festival_name':'검증 축제','stage':'대조','title':'테스트 프로젝트','doc_count':1,'updated_at':'2026-12-11 14:00:00'}]
   elif sql.startswith('SELECT category_name'):self.rows=[{'category_name':'주차'}]
   elif 'FROM official_docs' in sql:self.rows=[{'doc_id':'DOC','title':'운영 계획','year':2026,'page_ref':'p.1','clause_summary':'주차 동선 안내 인력을 배치한다.'}]
   elif sql.startswith('SELECT COUNT'):self.rows=[{'total':5,'negative':2}]
@@ -46,8 +46,8 @@ class SelectionTests(unittest.TestCase):
  @classmethod
  def tearDownClass(cls):
   cls.cursor_patch.stop();cls.id_patch.stop()
- def setUp(self):writes.clear();self.client=backend.app.test_client()
- def request(self,**extra):return self.client.post('/api/projects/PROJECT/actions/generate',json={'category_id':'CAT_PARKING','use_llm':False,**extra})
+ def setUp(self):writes.clear();self.client=backend.app.test_client();self.headers={'Authorization':f'Bearer {backend._issue_token("USER_TEST")}'}
+ def request(self,**extra):return self.client.post('/api/projects/PROJECT/actions/generate',headers=self.headers,json={'category_id':'CAT_PARKING','use_llm':False,**extra})
  def test_selected_only(self):
   result=self.request(tag_ids=['TAG_A'],review_ids=['REV_A'])
   self.assertEqual(result.status_code,201)

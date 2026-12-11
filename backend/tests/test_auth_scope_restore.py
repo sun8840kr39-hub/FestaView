@@ -1,0 +1,379 @@
+import os
+os.environ.setdefault("SECRET_KEY", "local-unit-test-key-not-for-deployment")
+"""Auth access control, project-scoped doc isolation, and work save/restore tests."""
+import sys
+import unittest
+from contextlib import contextmanager
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import app as backend
+
+
+class InMemoryDB:
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.projects = {
+            "PRJ_A": {
+                "project_id": "PRJ_A",
+                "user_id": "USER_A",
+                "festival_id": "FEST_A",
+                "festival_name": "상주곶감축제",
+                "title": "A의 프로젝트",
+                "stage": "대조",
+                "doc_count": 1,
+                "updated_at": "2026-12-11 14:00:00",
+            },
+            "PRJ_B": {
+                "project_id": "PRJ_B",
+                "user_id": "USER_B",
+                "festival_id": "FEST_A",
+                "festival_name": "상주곶감축제",
+                "title": "B의 프로젝트",
+                "stage": "등록",
+                "doc_count": 0,
+                "updated_at": "2026-12-11 14:05:00",
+            },
+        }
+        self.official_docs = [
+            {
+                "doc_id": "DOC_SHARED",
+                "festival_id": "FEST_A",
+                "project_id": None,
+                "year": 2026,
+                "title": "나라장터 공용 과업지시서",
+                "category_id": "CAT_PARKING",
+                "clause_summary": "공용 주차 안내 조항",
+                "page_ref": "p.1",
+            },
+            {
+                "doc_id": "DOC_PRIV_A",
+                "festival_id": "FEST_A",
+                "project_id": "PRJ_A",
+                "year": 2026,
+                "title": "A 전용 비공개 문서",
+                "category_id": "CAT_PARKING",
+                "clause_summary": "A 프로젝트 비밀 조항",
+                "page_ref": "p.2",
+            },
+        ]
+        self.actions = {
+            "ACT_A": {
+                "action_id": "ACT_A",
+                "project_id": "PRJ_A",
+                "doc_id": "DOC_PRIV_A",
+                "category_id": "CAT_PARKING",
+                "category_name": "주차",
+                "official_clause": "A 프로젝트 비밀 조항",
+                "review_finding": "주차 혼잡",
+                "action_title": "주차 동선 보완",
+                "ai_draft": "기본 AI 초안",
+                "edited_draft": None,
+                "extra_check_needed": "- 만차 시각 기록",
+                "evidence_review_ids": "REV_1",
+                "stage": "초안",
+                "include_in_draft": 1,
+                "review_status": "검토전",
+                "updated_at": "2026-12-11 14:10:00",
+            }
+        }
+        self.reviews = [
+            {
+                "review_id": f"REV_{i:02d}",
+                "festival_id": "FEST_A",
+                "festival_name": "상주곶감축제",
+                "year": 2026,
+                "source": "네이버 블로그",
+                "category_id": "CAT_PARKING",
+                "category_name": "주차",
+                "tag_id": "TAG_PARK_JAM",
+                "tag_name": "혼잡",
+                "sentiment": "부정",
+                "content": f"주차 혼잡 후기 {i}",
+                "created_at": "2026-12-10",
+            }
+            for i in range(1, 26)
+        ]
+
+
+DB = InMemoryDB()
+
+
+class FakeCursor:
+    def __init__(self):
+        self.rows = []
+        self.rowcount = 0
+
+    def execute(self, sql, params=()):
+        s = " ".join(sql.split())
+        self.rows = []
+        self.rowcount = 0
+
+        # Projects lookup (single)
+        if "FROM projects p JOIN festivals f" in s and "WHERE p.project_id = %s" in s:
+            p = DB.projects.get(params[0])
+            self.rows = [dict(p)] if p else []
+            return
+        if s.startswith("SELECT project_id, user_id, festival_id, title, stage, doc_count, updated_at FROM projects WHERE project_id = %s"):
+            p = DB.projects.get(params[0])
+            self.rows = [dict(p)] if p else []
+            return
+        # Projects list by user
+        if "FROM projects p JOIN festivals f" in s and "WHERE p.user_id = %s" in s:
+            uid = params[0]
+            self.rows = [dict(p, action_count=sum(1 for a in DB.actions.values() if a["project_id"] == p["project_id"]))
+                         for p in DB.projects.values() if p["user_id"] == uid]
+            return
+        if s.startswith("UPDATE projects SET updated_at = CURRENT_TIMESTAMP WHERE project_id = %s"):
+            self.rowcount = 1
+            return
+        if s.startswith("UPDATE projects SET doc_count = doc_count + 1"):
+            DB.projects[params[0]]["doc_count"] += 1
+            self.rowcount = 1
+            return
+        if s.startswith("UPDATE projects SET ") and "WHERE project_id = %s" in s:
+            pid = params[-1]
+            if pid in DB.projects:
+                self.rowcount = 1
+            return
+
+        # Official docs (project-scoped + shared)
+        if "FROM official_docs" in s and "project_id IS NULL OR project_id = %s" in s:
+            if "AND category_id = %s" in s:
+                fid, cid, pid = params
+                self.rows = [dict(d) for d in DB.official_docs
+                             if d["festival_id"] == fid and d["category_id"] == cid
+                             and (d["project_id"] is None or d["project_id"] == pid)]
+            else:
+                fid, pid = params
+                self.rows = [dict(d) for d in DB.official_docs
+                             if d["festival_id"] == fid and (d["project_id"] is None or d["project_id"] == pid)]
+            return
+        if s.startswith("INSERT INTO official_docs"):
+            doc_id, fid, pid, year, title, cid, summ, pref = params
+            DB.official_docs.append({
+                "doc_id": doc_id, "festival_id": fid, "project_id": pid,
+                "year": year, "title": title, "category_id": cid,
+                "clause_summary": summ, "page_ref": pref,
+            })
+            self.rowcount = 1
+            return
+
+        # Categories / festivals
+        if s.startswith("SELECT festival_id, name, region FROM festivals WHERE festival_id = %s"):
+            self.rows = [{"festival_id": "FEST_A", "name": "상주곶감축제", "region": "상주"}] if params[0] == "FEST_A" else []
+            return
+        if s.startswith("SELECT category_id, category_name FROM categories"):
+            self.rows = [{"category_id": "CAT_PARKING", "category_name": "주차"}]
+            return
+        if s.startswith("SELECT category_id FROM categories"):
+            self.rows = [{"category_id": "CAT_PARKING"}]
+            return
+        if s.startswith("SELECT category_name FROM categories WHERE category_id = %s"):
+            self.rows = [{"category_name": "주차"}] if params[0] == "CAT_PARKING" else []
+            return
+
+        # Actions list / check / update / delete
+        if "FROM actions a LEFT JOIN categories c" in s and "WHERE a.project_id = %s" in s:
+            pid = params[0]
+            self.rows = [dict(a) for a in DB.actions.values() if a["project_id"] == pid]
+            return
+        if s.startswith("SELECT action_id FROM actions WHERE action_id = %s AND project_id = %s"):
+            aid, pid = params
+            a = DB.actions.get(aid)
+            self.rows = [{"action_id": aid}] if a and a["project_id"] == pid else []
+            return
+        if s.startswith("UPDATE actions SET ") and "WHERE action_id = %s AND project_id = %s" in s:
+            aid, pid = params[-2], params[-1]
+            set_part = s[len("UPDATE actions SET "):s.index(" WHERE action_id = %s")]
+            cols = [c.split("=")[0].strip() for c in set_part.split(",")]
+            for col, val in zip(cols, params[:-2]):
+                DB.actions[aid][col] = val
+            self.rowcount = 1
+            return
+        if "FROM actions WHERE action_id = %s" in s:
+            a = DB.actions.get(params[0])
+            self.rows = [dict(a)] if a else []
+            return
+        if s.startswith("DELETE FROM actions WHERE action_id = %s AND project_id = %s"):
+            aid, pid = params
+            a = DB.actions.get(aid)
+            if a and a["project_id"] == pid:
+                del DB.actions[aid]
+                self.rowcount = 1
+            return
+
+        # Reviews count / stats / list / sources
+        if s.startswith("SELECT COUNT(*) AS n FROM reviews"):
+            self.rows = [{"n": len(DB.reviews)}]
+            return
+        if s.startswith("SELECT COUNT(*) AS total, SUM(sentiment = '부정') AS negative FROM reviews"):
+            self.rows = [{"total": len(DB.reviews), "negative": len(DB.reviews)}]
+            return
+        if "GROUP BY category_id" in s and "FROM reviews" in s:
+            self.rows = [{"category_id": "CAT_PARKING", "total": len(DB.reviews), "positive": 0, "negative": len(DB.reviews)}]
+            return
+        if "GROUP BY r.category_id, r.tag_id" in s:
+            self.rows = [{"category_id": "CAT_PARKING", "tag_id": "TAG_PARK_JAM", "tag_name": "혼잡", "cnt": len(DB.reviews)}]
+            return
+        if s.startswith("SELECT DISTINCT source FROM reviews"):
+            self.rows = [{"source": "네이버 블로그"}]
+            return
+        if "FROM reviews r" in s and "LIMIT %s OFFSET %s" in s:
+            limit, offset = params[-2], params[-1]
+            self.rows = [dict(r) for r in DB.reviews[offset:offset + limit]]
+            return
+        if "FROM reviews r" in s and "LIMIT %s" in s:
+            limit = params[-1]
+            self.rows = [dict(r) for r in DB.reviews[:limit]]
+            return
+
+    def fetchone(self):
+        return self.rows[0] if self.rows else None
+
+    def fetchall(self):
+        return self.rows
+
+
+@contextmanager
+def fake_cursor(commit=False):
+    yield FakeCursor()
+
+
+class AuthScopeRestoreTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.cursor_patch = patch.object(backend, "get_cursor", fake_cursor)
+        cls.id_patch = patch.object(backend, "_next_id", lambda cur, table, col, prefix, width: f"{prefix}NEW")
+        cls.cursor_patch.start()
+        cls.id_patch.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.cursor_patch.stop()
+        cls.id_patch.stop()
+
+    def setUp(self):
+        DB.reset()
+        self.client = backend.app.test_client()
+        self.headers_a = {"Authorization": f"Bearer {backend._issue_token('USER_A')}"}
+        self.headers_b = {"Authorization": f"Bearer {backend._issue_token('USER_B')}"}
+
+    def test_unauthenticated_workspace_blocked_401(self):
+        cases = [
+            ("GET", "/api/projects", None),
+            ("POST", "/api/projects", {"festival_id": "FEST_A", "title": "무단"}),
+            ("GET", "/api/projects/PRJ_A", None),
+            ("PATCH", "/api/projects/PRJ_A", {"title": "변경"}),
+            ("POST", "/api/projects/PRJ_A/duplicate", {}),
+            ("DELETE", "/api/projects/PRJ_A", None),
+            ("GET", "/api/projects/PRJ_A/docs", None),
+            ("POST", "/api/projects/PRJ_A/docs", {"title": "문서", "text": "주차 안내"}),
+            ("GET", "/api/projects/PRJ_A/compare", None),
+            ("GET", "/api/projects/PRJ_A/actions", None),
+            ("PATCH", "/api/projects/PRJ_A/actions/ACT_A", {"review_status": "확정"}),
+            ("DELETE", "/api/projects/PRJ_A/actions/ACT_A", None),
+            ("POST", "/api/projects/PRJ_A/actions/generate", {"category_id": "CAT_PARKING", "use_llm": False}),
+        ]
+        for method, path, payload in cases:
+            with self.subTest(method=method, path=path):
+                res = self.client.open(path, method=method, json=payload)
+                self.assertEqual(res.status_code, 401)
+
+    def test_other_user_access_blocked_403(self):
+        cases = [
+            ("GET", "/api/projects?user_id=USER_A", None),
+            ("POST", "/api/projects", {"user_id": "USER_A", "festival_id": "FEST_A", "title": "사칭"}),
+            ("GET", "/api/projects/PRJ_A", None),
+            ("PATCH", "/api/projects/PRJ_A", {"title": "탈취"}),
+            ("POST", "/api/projects/PRJ_A/duplicate", {}),
+            ("DELETE", "/api/projects/PRJ_A", None),
+            ("GET", "/api/projects/PRJ_A/docs", None),
+            ("POST", "/api/projects/PRJ_A/docs", {"title": "문서", "items": [{"category_id": "CAT_PARKING", "clause_summary": "x"}]}),
+            ("GET", "/api/projects/PRJ_A/compare", None),
+            ("GET", "/api/projects/PRJ_A/actions", None),
+            ("PATCH", "/api/projects/PRJ_A/actions/ACT_A", {"edited_draft": "변조"}),
+            ("DELETE", "/api/projects/PRJ_A/actions/ACT_A", None),
+            ("POST", "/api/projects/PRJ_A/actions/generate", {"category_id": "CAT_PARKING", "use_llm": False}),
+        ]
+        for method, path, payload in cases:
+            with self.subTest(method=method, path=path):
+                res = self.client.open(path, method=method, headers=self.headers_b, json=payload)
+                self.assertEqual(res.status_code, 403)
+
+    def test_project_doc_isolation_in_docs_and_compare(self):
+        # User A sees both shared + PRJ_A private doc
+        res_a = self.client.get("/api/projects/PRJ_A/compare", headers=self.headers_a)
+        self.assertEqual(res_a.status_code, 200)
+        clauses_a = [c["doc_id"] for c in res_a.get_json()["categories"][0]["official_clauses"]]
+        self.assertIn("DOC_SHARED", clauses_a)
+        self.assertIn("DOC_PRIV_A", clauses_a)
+
+        # User B on the SAME festival (FEST_A) must NOT see PRJ_A's private doc
+        res_b = self.client.get("/api/projects/PRJ_B/compare", headers=self.headers_b)
+        self.assertEqual(res_b.status_code, 200)
+        clauses_b = [c["doc_id"] for c in res_b.get_json()["categories"][0]["official_clauses"]]
+        self.assertIn("DOC_SHARED", clauses_b)
+        self.assertNotIn("DOC_PRIV_A", clauses_b)
+
+        # User B's /docs endpoint also excludes PRJ_A's private doc
+        docs_b = self.client.get("/api/projects/PRJ_B/docs", headers=self.headers_b)
+        self.assertEqual(docs_b.status_code, 200)
+        doc_ids_b = [d["doc_id"] for d in docs_b.get_json()["data"]]
+        self.assertEqual(doc_ids_b, ["DOC_SHARED"])
+
+    def test_edit_draft_and_restore_on_relogin(self):
+        # 1) Save edited draft + review status + include_in_draft flag
+        patch_res = self.client.patch(
+            "/api/projects/PRJ_A/actions/ACT_A",
+            headers=self.headers_a,
+            json={
+                "action_title": "주차장 안내요원 2배 확충",
+                "edited_draft": "팀장님 검수 반영 최종 보완 초안입니다.",
+                "include_in_draft": False,
+                "review_status": "확정",
+            },
+        )
+        self.assertEqual(patch_res.status_code, 200)
+        saved = patch_res.get_json()["data"]
+        self.assertEqual(saved["edited_draft"], "팀장님 검수 반영 최종 보완 초안입니다.")
+        self.assertFalse(saved["include_in_draft"])
+        self.assertEqual(saved["review_status"], "확정")
+
+        # 2) Simulate fresh browser / re-login with new token for USER_A
+        fresh_client = backend.app.test_client()
+        fresh_headers = {"Authorization": f"Bearer {backend._issue_token('USER_A')}"}
+        restore_res = fresh_client.get("/api/projects/PRJ_A/actions", headers=fresh_headers)
+        self.assertEqual(restore_res.status_code, 200)
+        restored = restore_res.get_json()["data"][0]
+        self.assertEqual(restored["action_title"], "주차장 안내요원 2배 확충")
+        self.assertEqual(restored["edited_draft"], "팀장님 검수 반영 최종 보완 초안입니다.")
+        self.assertEqual(restored["effective_draft"], "팀장님 검수 반영 최종 보완 초안입니다.")
+        self.assertFalse(restored["include_in_draft"])
+        self.assertEqual(restored["review_status"], "확정")
+
+    def test_guest_review_limit_gate(self):
+        # Guest is capped at 10 rows and offset 0
+        guest_res = self.client.get("/api/festivals/FEST_A/reviews?limit=25&offset=5")
+        self.assertEqual(guest_res.status_code, 200)
+        g = guest_res.get_json()
+        self.assertFalse(g["authenticated"])
+        self.assertTrue(g["guest_limited"])
+        self.assertEqual(g["limit"], 10)
+        self.assertEqual(g["offset"], 0)
+        self.assertEqual(len(g["data"]), 10)
+
+        # Authenticated user gets full limit=25
+        auth_res = self.client.get("/api/festivals/FEST_A/reviews?limit=25", headers=self.headers_a)
+        self.assertEqual(auth_res.status_code, 200)
+        a = auth_res.get_json()
+        self.assertTrue(a["authenticated"])
+        self.assertFalse(a["guest_limited"])
+        self.assertEqual(len(a["data"]), 25)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

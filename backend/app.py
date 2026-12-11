@@ -106,13 +106,17 @@ def index():
             "/api/festivals/FST_REAL_01/summary",
             "/api/festivals/FST_REAL_01/reviews?category_id=CAT_FOOD&sentiment=부정&source=네이버 블로그",
             "/api/festivals",
-            "/api/projects  (GET, POST)",
-            "/api/projects/PRJ_001/docs  (POST)",
-            "/api/projects/PRJ_001/compare",
             "/api/auth/signup  (POST)",
             "/api/auth/login  (POST)",
-            "/api/auth/me  (GET, Authorization: Bearer <token>)",
-            "/api/projects/PRJ_001/actions/generate  (POST)",
+            "/api/auth/me  (GET, Bearer)",
+            "/api/projects  (GET, POST, Bearer)",
+            "/api/projects/<id>  (GET, PATCH, DELETE, Bearer)",
+            "/api/projects/<id>/duplicate  (POST, Bearer)",
+            "/api/projects/<id>/docs  (GET, POST, Bearer)",
+            "/api/projects/<id>/compare  (GET, Bearer)",
+            "/api/projects/<id>/actions  (GET, Bearer)",
+            "/api/projects/<id>/actions/<action_id>  (PATCH, DELETE, Bearer)",
+            "/api/projects/<id>/actions/generate  (POST, Bearer)",
         ],
         "spec": "API_SPEC.md",
     })
@@ -181,6 +185,11 @@ def list_reviews():
     except ValueError:
         return jsonify({"ok": False, "error": "limit/offset은 숫자여야 합니다"}), 400
 
+    auth_user_id = _optional_auth_user_id()
+    if auth_user_id is None:
+        limit = min(limit, GUEST_REVIEW_LIMIT)
+        offset = 0
+
     where_sql = ("WHERE " + " AND ".join(where)) if where else ""
     sql = f"""
         SELECT r.review_id, r.festival_id, f.name AS festival_name, r.year, r.source,
@@ -199,7 +208,15 @@ def list_reviews():
         total = cur.fetchone()["n"]
         cur.execute(sql, params + [limit, offset])
         rows = cur.fetchall()
-    return jsonify({"ok": True, "total": total, "limit": limit, "offset": offset, "data": rows})
+    return jsonify({
+        "ok": True,
+        "authenticated": auth_user_id is not None,
+        "guest_limited": auth_user_id is None and total > GUEST_REVIEW_LIMIT,
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "data": rows,
+    })
 
 
 # ---------------------------------------------------------------------------
@@ -278,6 +295,11 @@ def festival_reviews(festival_id):
     except ValueError:
         return jsonify({"ok": False, "error": "limit/offset은 숫자여야 합니다"}), 400
 
+    auth_user_id = _optional_auth_user_id()
+    if auth_user_id is None:
+        limit = min(limit, GUEST_REVIEW_LIMIT)
+        offset = 0
+
     where, params = ["r.festival_id = %s"], [festival_id]
     if category_id:
         where.append("r.category_id = %s")
@@ -316,6 +338,8 @@ def festival_reviews(festival_id):
 
     return jsonify({
         "ok": True,
+        "authenticated": auth_user_id is not None,
+        "guest_limited": auth_user_id is None and total > GUEST_REVIEW_LIMIT,
         "festival": festival,
         "filters": {"category_id": category_id, "sentiment": sentiment, "source": source},
         "available_sources": sources,
@@ -348,10 +372,88 @@ def _fmt_dt(rows, *cols):
     return rows
 
 
+# ---------------------------------------------------------------------------
+# 인증 · 권한 헬퍼 (토큰 검증 · 프로젝트 소유권 검사 · 비로그인 게이트)
+# ---------------------------------------------------------------------------
+GUEST_REVIEW_LIMIT = 10
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+ALLOWED_PROJECT_STAGES = {"등록", "대조", "초안"}
+ALLOWED_REVIEW_STATUSES = {"검토전", "검토중", "확정"}
+
+
+def _serializer():
+    return URLSafeTimedSerializer(app.config["SECRET_KEY"], salt="festival-review-auth")
+
+
+def _issue_token(user_id):
+    return _serializer().dumps({"user_id": user_id})
+
+
+def _public_user(row):
+    row = dict(row)
+    row.pop("password_hash", None)  # 해시값은 절대 응답에 넣지 않는다
+    if row.get("created_at") is not None and not isinstance(row["created_at"], str):
+        row["created_at"] = row["created_at"].strftime("%Y-%m-%d %H:%M:%S")
+    return row
+
+
+def _optional_auth_user_id():
+    """Authorization: Bearer <token>이 유효하면 user_id, 없거나 무효면 None."""
+    header = request.headers.get("Authorization", "")
+    if not header.startswith("Bearer "):
+        return None
+    try:
+        data = _serializer().loads(header[7:], max_age=TOKEN_MAX_AGE)
+        return data.get("user_id")
+    except (SignatureExpired, BadSignature):
+        return None
+
+
+def login_required(view):
+    """Authorization: Bearer <token> 헤더를 검사해 kwargs['auth_user_id']로 넘긴다."""
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        header = request.headers.get("Authorization", "")
+        if not header.startswith("Bearer "):
+            return _bad("로그인이 필요합니다(Authorization: Bearer <token>)", 401)
+        try:
+            data = _serializer().loads(header[7:], max_age=TOKEN_MAX_AGE)
+        except SignatureExpired:
+            return _bad("로그인이 만료되었습니다. 다시 로그인해 주세요", 401)
+        except BadSignature:
+            return _bad("올바르지 않은 토큰입니다", 401)
+        kwargs["auth_user_id"] = data["user_id"]
+        return view(*args, **kwargs)
+    return wrapper
+
+
+def _get_owned_project(cur, project_id, auth_user_id, join_festival=False):
+    """프로젝트 존재 여부(404)와 소유권(403)을 동시에 검사한다."""
+    if join_festival:
+        cur.execute(
+            """SELECT p.project_id, p.user_id, p.festival_id, p.title, p.stage, p.doc_count, p.updated_at,
+                      f.name AS festival_name
+               FROM projects p JOIN festivals f ON f.festival_id = p.festival_id
+               WHERE p.project_id = %s""",
+            (project_id,),
+        )
+    else:
+        cur.execute(
+            "SELECT project_id, user_id, festival_id, title, stage, doc_count, updated_at FROM projects WHERE project_id = %s",
+            (project_id,),
+        )
+    project = cur.fetchone()
+    if not project:
+        return None, _bad(f"프로젝트를 찾을 수 없습니다: {project_id}", 404)
+    if project.get("user_id") != auth_user_id:
+        return None, _bad("본인의 프로젝트만 접근할 수 있습니다", 403)
+    return project, None
+
+
 # ---------------- 1. GET /api/festivals (SCR_01 홈) ----------------
 @app.get("/api/festivals")
 def list_festivals():
-    """전체 축제 목록 + 실제 DB 기준 유효 후기 수, 공식문서 수. ?type=demo|real 로 필터."""
+    """전체 축제 목록 + 실제 DB 기준 유효 후기 수, 공용 공식문서 수. ?type=demo|real 로 필터."""
     ftype = request.args.get("type")
     where = ""
     if ftype == "demo":
@@ -364,8 +466,8 @@ def list_festivals():
         cur.execute(f"""
             SELECT f.festival_id, f.name, f.category, f.region, f.organizer,
                    f.years_covered, f.analysis_period, f.is_primary_demo,
-                   (SELECT COUNT(*) FROM reviews r WHERE r.festival_id = f.festival_id)       AS valid_review_count,
-                   (SELECT COUNT(*) FROM official_docs d WHERE d.festival_id = f.festival_id) AS official_doc_count
+                   (SELECT COUNT(*) FROM reviews r WHERE r.festival_id = f.festival_id) AS valid_review_count,
+                   (SELECT COUNT(*) FROM official_docs d WHERE d.festival_id = f.festival_id AND d.project_id IS NULL) AS official_doc_count
             FROM festivals f {where}
             ORDER BY f.is_primary_demo DESC, f.festival_id
         """)
@@ -378,47 +480,50 @@ def list_festivals():
 
 # ---------------- 2. GET/POST /api/projects (SCR_04 작업실) ----------------
 @app.get("/api/projects")
-def list_projects():
-    """프로젝트 목록. ?user_id=USER_0001 로 내 프로젝트만. (로그인 연동 전까지 user_id 파라미터 사용)"""
-    user_id = request.args.get("user_id")
+@login_required
+def list_projects(auth_user_id):
+    """내 프로젝트 목록만 조회. 타인의 ?user_id 지정 시 403 차단."""
+    req_uid = (request.args.get("user_id") or "").strip()
+    if req_uid and req_uid != auth_user_id:
+        return _bad("본인의 프로젝트 목록만 조회할 수 있습니다", 403)
     sql = """
         SELECT p.project_id, p.user_id, p.festival_id, f.name AS festival_name, p.title, p.stage,
                p.doc_count, p.updated_at,
                (SELECT COUNT(*) FROM actions a WHERE a.project_id = p.project_id) AS action_count
         FROM projects p JOIN festivals f ON f.festival_id = p.festival_id
+        WHERE p.user_id = %s
+        ORDER BY p.updated_at DESC, p.project_id DESC
     """
-    params = []
-    if user_id:
-        sql += " WHERE p.user_id = %s"
-        params.append(user_id)
-    sql += " ORDER BY p.updated_at DESC, p.project_id DESC"
     with get_cursor() as cur:
-        cur.execute(sql, params)
+        cur.execute(sql, (auth_user_id,))
         rows = _fmt_dt(cur.fetchall(), "updated_at")
     return jsonify({"ok": True, "count": len(rows), "data": rows})
 
 
 @app.post("/api/projects")
-def create_project():
-    """새 프로젝트 생성. body(JSON): {"user_id", "festival_id", "title"}"""
+@login_required
+def create_project(auth_user_id):
+    """새 프로젝트 생성(토큰 사용자 소유). body(JSON): {"festival_id", "title"}"""
     body = request.get_json(silent=True) or {}
-    user_id = (body.get("user_id") or "").strip()
+    req_uid = (body.get("user_id") or "").strip()
+    if req_uid and req_uid != auth_user_id:
+        return _bad("다른 계정 명의로 프로젝트를 생성할 수 없습니다", 403)
     festival_id = (body.get("festival_id") or "").strip()
     title = (body.get("title") or "").strip()
-    if not (user_id and festival_id and title):
-        return _bad("user_id, festival_id, title은 필수입니다")
+    if not (festival_id and title):
+        return _bad("festival_id, title은 필수입니다")
     if len(title) > 200:
         return _bad("title은 200자 이하로 입력해 주세요")
     with get_cursor(commit=True) as cur:
-        cur.execute("SELECT 1 FROM users WHERE user_id = %s", (user_id,))
+        cur.execute("SELECT 1 FROM users WHERE user_id = %s", (auth_user_id,))
         if not cur.fetchone():
-            return _bad(f"회원을 찾을 수 없습니다: {user_id}", 404)
+            return _bad(f"회원을 찾을 수 없습니다: {auth_user_id}", 404)
         if not _get_festival(cur, festival_id):
             return _bad(f"축제를 찾을 수 없습니다: {festival_id}", 404)
         project_id = _next_id(cur, "projects", "project_id", "PRJ_", 3)
         cur.execute(
             "INSERT INTO projects (project_id, user_id, festival_id, title, stage, doc_count) VALUES (%s, %s, %s, %s, '등록', 0)",
-            (project_id, user_id, festival_id, title),
+            (project_id, auth_user_id, festival_id, title),
         )
         cur.execute("SELECT project_id, user_id, festival_id, title, stage, doc_count, updated_at FROM projects WHERE project_id = %s",
                     (project_id,))
@@ -426,12 +531,29 @@ def create_project():
     return jsonify({"ok": True, "data": row}), 201
 
 
-ALLOWED_PROJECT_STAGES = {"등록", "대조", "초안"}
+@app.get("/api/projects/<project_id>")
+@login_required
+def get_project_detail(project_id, auth_user_id):
+    """단일 프로젝트 상세 조회 (재접속 복원용 프로젝트·문서 수·과제 수 반환)."""
+    with get_cursor() as cur:
+        project, err = _get_owned_project(cur, project_id, auth_user_id, join_festival=True)
+        if err:
+            return err
+        cur.execute("SELECT COUNT(*) AS n FROM actions WHERE project_id = %s", (project_id,))
+        project["action_count"] = cur.fetchone()["n"]
+        cur.execute(
+            "SELECT COUNT(*) AS n FROM official_docs WHERE festival_id = %s AND project_id = %s",
+            (project["festival_id"], project_id),
+        )
+        project["private_doc_count"] = cur.fetchone()["n"]
+        _fmt_dt([project], "updated_at")
+    return jsonify({"ok": True, "data": project})
 
 
 @app.patch("/api/projects/<project_id>")
-def update_project(project_id):
-    """프로젝트 이름·단계 수정 (SCR_04 ⋮ 메뉴). body(JSON): {"title"?: "...", "stage"?: "등록|대조|초안"}"""
+@login_required
+def update_project(project_id, auth_user_id):
+    """프로젝트 이름·단계 수정 (SCR_04 ⋮ 메뉴, 본인 소유만). body(JSON): {"title"?: "...", "stage"?: "등록|대조|초안"}"""
     body = request.get_json(silent=True) or {}
     updates, params = [], []
     if "title" in body:
@@ -451,9 +573,9 @@ def update_project(project_id):
     if not updates:
         return _bad("수정할 필드(title 또는 stage)가 필요합니다")
     with get_cursor(commit=True) as cur:
-        cur.execute("SELECT 1 FROM projects WHERE project_id = %s", (project_id,))
-        if not cur.fetchone():
-            return _bad(f"프로젝트를 찾을 수 없습니다: {project_id}", 404)
+        _, err = _get_owned_project(cur, project_id, auth_user_id)
+        if err:
+            return err
         params.append(project_id)
         cur.execute(f"UPDATE projects SET {', '.join(updates)} WHERE project_id = %s", params)
         cur.execute(
@@ -465,60 +587,85 @@ def update_project(project_id):
 
 
 @app.post("/api/projects/<project_id>/duplicate")
-def duplicate_project(project_id):
-    """프로젝트 복제 (SCR_04 ⋮ 메뉴). 연관 개선과제(actions)도 함께 복제한다. body(선택): {"title": "..."}"""
+@login_required
+def duplicate_project(project_id, auth_user_id):
+    """프로젝트 복제 (본인 소유만). 전용 문서(official_docs)와 연관 개선과제(actions)도 함께 복제한다."""
     body = request.get_json(silent=True) or {}
     with get_cursor(commit=True) as cur:
-        cur.execute(
-            "SELECT project_id, user_id, festival_id, title, stage, doc_count FROM projects WHERE project_id = %s",
-            (project_id,),
-        )
-        orig = cur.fetchone()
-        if not orig:
-            return _bad(f"프로젝트를 찾을 수 없습니다: {project_id}", 404)
+        orig, err = _get_owned_project(cur, project_id, auth_user_id)
+        if err:
+            return err
         new_title = (body.get("title") or f"{orig['title']} (복사본)").strip()[:200]
         new_pid = _next_id(cur, "projects", "project_id", "PRJ_", 3)
         cur.execute(
             "INSERT INTO projects (project_id, user_id, festival_id, title, stage, doc_count) VALUES (%s, %s, %s, %s, %s, %s)",
-            (new_pid, orig["user_id"], orig["festival_id"], new_title, orig["stage"], orig["doc_count"]),
+            (new_pid, auth_user_id, orig["festival_id"], new_title, orig["stage"], orig["doc_count"]),
         )
+        # 프로젝트 전용 공식문서 복제
+        cur.execute(
+            """SELECT doc_id, festival_id, year, title, category_id, clause_summary, page_ref
+               FROM official_docs WHERE project_id = %s ORDER BY doc_id""",
+            (project_id,),
+        )
+        doc_map = {}
+        for d in cur.fetchall():
+            new_did = _next_id(cur, "official_docs", "doc_id", "DOC_", 3)
+            cur.execute(
+                """INSERT INTO official_docs (doc_id, festival_id, project_id, year, title, category_id, clause_summary, page_ref)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
+                (new_did, d["festival_id"], new_pid, d["year"], d["title"], d["category_id"], d["clause_summary"], d["page_ref"]),
+            )
+            doc_map[d["doc_id"]] = new_did
+
         cur.execute(
             """SELECT doc_id, category_id, official_clause, review_finding, action_title,
-                      ai_draft, extra_check_needed, evidence_review_ids, stage
+                      ai_draft, extra_check_needed, evidence_review_ids, stage,
+                      include_in_draft, review_status, edited_draft
                FROM actions WHERE project_id = %s ORDER BY action_id""",
             (project_id,),
         )
         orig_actions = cur.fetchall()
         for act in orig_actions:
             new_aid = _next_id(cur, "actions", "action_id", "ACT_", 3)
+            mapped_doc_id = doc_map.get(act["doc_id"], act["doc_id"])
             cur.execute(
                 """INSERT INTO actions
                    (action_id, project_id, doc_id, category_id, official_clause, review_finding,
-                    action_title, ai_draft, extra_check_needed, evidence_review_ids, stage)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-                (new_aid, new_pid, act["doc_id"], act["category_id"], act["official_clause"],
+                    action_title, ai_draft, extra_check_needed, evidence_review_ids, stage,
+                    include_in_draft, review_status, edited_draft)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                (new_aid, new_pid, mapped_doc_id, act["category_id"], act["official_clause"],
                  act["review_finding"], act["action_title"], act["ai_draft"],
-                 act["extra_check_needed"], act["evidence_review_ids"], act["stage"]),
+                 act["extra_check_needed"], act["evidence_review_ids"], act["stage"],
+                 act["include_in_draft"], act["review_status"], act["edited_draft"]),
             )
         cur.execute(
             "SELECT project_id, user_id, festival_id, title, stage, doc_count, updated_at FROM projects WHERE project_id = %s",
             (new_pid,),
         )
         row = _fmt_dt([cur.fetchone()], "updated_at")[0]
-    return jsonify({"ok": True, "duplicated_action_count": len(orig_actions), "data": row}), 201
+    return jsonify({"ok": True, "duplicated_action_count": len(orig_actions), "duplicated_doc_count": len(doc_map), "data": row}), 201
 
 
 @app.delete("/api/projects/<project_id>")
-def delete_project(project_id):
-    """프로젝트 삭제 (SCR_04 ⋮ 메뉴). FK 제약상 하위 actions를 먼저 삭제한 뒤 프로젝트를 삭제한다."""
+@login_required
+def delete_project(project_id, auth_user_id):
+    """프로젝트 삭제 (본인 소유만). 하위 actions와 프로젝트 전용 official_docs를 함께 정리한다."""
     with get_cursor(commit=True) as cur:
-        cur.execute("SELECT 1 FROM projects WHERE project_id = %s", (project_id,))
-        if not cur.fetchone():
-            return _bad(f"프로젝트를 찾을 수 없습니다: {project_id}", 404)
+        _, err = _get_owned_project(cur, project_id, auth_user_id)
+        if err:
+            return err
         cur.execute("DELETE FROM actions WHERE project_id = %s", (project_id,))
         deleted_actions = cur.rowcount
+        cur.execute("DELETE FROM official_docs WHERE project_id = %s", (project_id,))
+        deleted_docs = cur.rowcount
         cur.execute("DELETE FROM projects WHERE project_id = %s", (project_id,))
-    return jsonify({"ok": True, "deleted_project_id": project_id, "deleted_action_count": deleted_actions})
+    return jsonify({
+        "ok": True,
+        "deleted_project_id": project_id,
+        "deleted_action_count": deleted_actions,
+        "deleted_doc_count": deleted_docs,
+    })
 
 
 # ---------------- 3. POST /api/projects/<id>/docs (공식문서 등록) ----------------
@@ -631,19 +778,40 @@ def _extract_upload(file_storage):
     return _mask_pii(text), ext.lstrip(".").upper(), os.path.exists(path)
 
 
+@app.get("/api/projects/<project_id>/docs")
+@login_required
+def list_project_docs(project_id, auth_user_id):
+    """프로젝트에서 사용 가능한 공식문서 목록(본인 프로젝트 전용 문서 + 해당 축제 공용 문서). 타 프로젝트 전용 문서는 제외."""
+    with get_cursor() as cur:
+        project, err = _get_owned_project(cur, project_id, auth_user_id)
+        if err:
+            return err
+        cur.execute(
+            """SELECT doc_id, festival_id, project_id, year, title, category_id, clause_summary, page_ref
+               FROM official_docs
+               WHERE festival_id = %s AND (project_id IS NULL OR project_id = %s)
+               ORDER BY (project_id IS NULL), year DESC, doc_id""",
+            (project["festival_id"], project_id),
+        )
+        rows = cur.fetchall()
+    for r in rows:
+        r["scope"] = "project" if r.get("project_id") else "shared"
+    return jsonify({"ok": True, "project_id": project_id, "count": len(rows), "data": rows})
+
+
 @app.post("/api/projects/<project_id>/docs")
-def add_project_doc(project_id):
-    """공식문서 등록.
-    (A) 파일 업로드: multipart/form-data, file=<PDF|TXT>, year(선택)
+@login_required
+def add_project_doc(project_id, auth_user_id):
+    """공식문서 등록 (본인 소유 프로젝트 전용으로 저장 -> 타 프로젝트에 섞이지 않음).
+    (A) 파일 업로드: multipart/form-data, file=<PDF|HWPX|TXT>, year(선택)
     (B) 직접 입력: application/json
         {"title": "...", "year": 2026, "items": [{"category_id": "CAT_PARKING", "clause_summary": "...", "page_ref": "p.3"}]}
         또는 {"title": "...", "year": 2026, "text": "자유 텍스트"}  -> 파일과 같은 방식으로 4대 항목 자동 분류
-    결과: 4대 항목별로 official_docs에 1행씩 저장(항목을 못 찾은 문서는 category_id NULL 1행)."""
+    결과: 4대 항목별로 official_docs(project_id=project_id)에 1행씩 저장."""
     with get_cursor(commit=True) as cur:
-        cur.execute("SELECT project_id, festival_id, stage FROM projects WHERE project_id = %s", (project_id,))
-        project = cur.fetchone()
-        if not project:
-            return _bad(f"프로젝트를 찾을 수 없습니다: {project_id}", 404)
+        project, err = _get_owned_project(cur, project_id, auth_user_id)
+        if err:
+            return err
 
         source_type, original_deleted, items = None, None, []
         if "file" in request.files:
@@ -697,11 +865,11 @@ def add_project_doc(project_id):
         for it in items:
             doc_id = _next_id(cur, "official_docs", "doc_id", "DOC_", 3)
             cur.execute(
-                "INSERT INTO official_docs (doc_id, festival_id, year, title, category_id, clause_summary, page_ref) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                (doc_id, project["festival_id"], year, title[:255], it["category_id"], it["clause_summary"], it["page_ref"]),
+                "INSERT INTO official_docs (doc_id, festival_id, project_id, year, title, category_id, clause_summary, page_ref) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                (doc_id, project["festival_id"], project_id, year, title[:255], it["category_id"], it["clause_summary"], it["page_ref"]),
             )
-            saved.append({"doc_id": doc_id, "category_id": it["category_id"],
+            saved.append({"doc_id": doc_id, "project_id": project_id, "category_id": it["category_id"],
                           "clause_summary": it["clause_summary"][:200], "page_ref": it["page_ref"]})
         cur.execute("UPDATE projects SET doc_count = doc_count + 1 WHERE project_id = %s", (project_id,))
 
@@ -720,8 +888,9 @@ def add_project_doc(project_id):
 
 # ---------------- 4. GET /api/projects/<id>/compare (SCR_05 탭2 대조) ----------------
 @app.get("/api/projects/<project_id>/compare")
-def project_compare(project_id):
-    """4대 운영항목별로 공식문서 조항과 실제 후기를 나란히 반환.
+@login_required
+def project_compare(project_id, auth_user_id):
+    """4대 운영항목별로 공식문서 조항(본인 프로젝트 전용 + 축제 공용만)과 실제 후기를 나란히 반환.
     파라미터: sample(항목별 후기 예시 수, 기본 5, 최대 20), sentiment(긍정/부정, 예시 후기 필터)"""
     try:
         sample = min(max(int(request.args.get("sample", 5)), 0), 20)
@@ -732,19 +901,23 @@ def project_compare(project_id):
         return _bad("sentiment는 '긍정' 또는 '부정'만 가능합니다")
 
     with get_cursor() as cur:
-        cur.execute("""SELECT p.project_id, p.title, p.stage, p.festival_id, f.name AS festival_name
-                       FROM projects p JOIN festivals f ON f.festival_id = p.festival_id WHERE p.project_id = %s""",
-                    (project_id,))
-        project = cur.fetchone()
-        if not project:
-            return _bad(f"프로젝트를 찾을 수 없습니다: {project_id}", 404)
+        project, err = _get_owned_project(cur, project_id, auth_user_id, join_festival=True)
+        if err:
+            return err
         fid = project["festival_id"]
 
         cur.execute("SELECT category_id, category_name FROM categories ORDER BY sort_order")
         cats = cur.fetchall()
-        cur.execute("""SELECT doc_id, year, title, category_id, clause_summary, page_ref
-                       FROM official_docs WHERE festival_id = %s ORDER BY year DESC, doc_id""", (fid,))
+        cur.execute(
+            """SELECT doc_id, project_id, year, title, category_id, clause_summary, page_ref
+               FROM official_docs
+               WHERE festival_id = %s AND (project_id IS NULL OR project_id = %s)
+               ORDER BY (project_id IS NULL), year DESC, doc_id""",
+            (fid, project_id),
+        )
         docs = cur.fetchall()
+        for d in docs:
+            d["scope"] = "project" if d.get("project_id") else "shared"
         cur.execute("""SELECT category_id, COUNT(*) AS total, SUM(sentiment = '긍정') AS positive, SUM(sentiment = '부정') AS negative
                        FROM reviews WHERE festival_id = %s GROUP BY category_id""", (fid,))
         stats = {r["category_id"]: r for r in cur.fetchall()}
@@ -793,44 +966,127 @@ def project_compare(project_id):
     })
 
 
+# ---------------- 5. 프로젝트 작업(과제·초안) 조회 · 편집 저장 · 복원 API ----------------
+@app.get("/api/projects/<project_id>/actions")
+@login_required
+def list_project_actions(project_id, auth_user_id):
+    """프로젝트의 모든 개선과제·초안·편집본·검토 상태·초안 포함 선택 조회 (재접속 시 마지막 작업 복원)."""
+    with get_cursor() as cur:
+        project, err = _get_owned_project(cur, project_id, auth_user_id, join_festival=True)
+        if err:
+            return err
+        cur.execute(
+            """SELECT a.action_id, a.project_id, a.doc_id, a.category_id, c.category_name,
+                      a.official_clause, a.review_finding, a.action_title,
+                      a.ai_draft, a.edited_draft, a.extra_check_needed, a.evidence_review_ids,
+                      a.stage, a.include_in_draft, a.review_status, a.updated_at
+               FROM actions a
+               LEFT JOIN categories c ON c.category_id = a.category_id
+               WHERE a.project_id = %s
+               ORDER BY a.updated_at DESC, a.action_id""",
+            (project_id,),
+        )
+        rows = _fmt_dt(cur.fetchall(), "updated_at")
+    for r in rows:
+        r["include_in_draft"] = bool(r.get("include_in_draft", 1))
+        r["effective_draft"] = r["edited_draft"] if r.get("edited_draft") is not None else r.get("ai_draft")
+    _fmt_dt([project], "updated_at")
+    return jsonify({"ok": True, "project": project, "count": len(rows), "data": rows})
+
+
+@app.patch("/api/projects/<project_id>/actions/<action_id>")
+@login_required
+def update_project_action(project_id, action_id, auth_user_id):
+    """개선과제 편집본 · 초안 포함 선택 · 검토 상태 · 제목 · 단계 저장 (본인 소유 프로젝트만).
+    body(JSON): {"action_title"?, "edited_draft"?, "include_in_draft"?, "review_status"?, "stage"?, "extra_check_needed"?}"""
+    body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict):
+        return _bad("JSON 객체를 전달해 주세요")
+    updates, params = [], []
+    if "action_title" in body:
+        title = (body.get("action_title") or "").strip()
+        if not title:
+            return _bad("action_title은 비워 둘 수 없습니다")
+        if len(title) > 200:
+            return _bad("action_title은 200자 이하로 입력해 주세요")
+        updates.append("action_title = %s")
+        params.append(title)
+    if "edited_draft" in body:
+        val = body.get("edited_draft")
+        if val is not None and not isinstance(val, str):
+            return _bad("edited_draft는 문자열 또는 null이어야 합니다")
+        updates.append("edited_draft = %s")
+        params.append(val)
+    if "include_in_draft" in body:
+        val = body.get("include_in_draft")
+        if not isinstance(val, bool) and val not in (0, 1):
+            return _bad("include_in_draft는 true/false(또는 1/0)여야 합니다")
+        updates.append("include_in_draft = %s")
+        params.append(1 if val else 0)
+    if "review_status" in body:
+        status = (body.get("review_status") or "").strip()
+        if status not in ALLOWED_REVIEW_STATUSES:
+            return _bad("review_status는 '검토전', '검토중', '확정' 중 하나여야 합니다")
+        updates.append("review_status = %s")
+        params.append(status)
+    if "stage" in body:
+        stage = (body.get("stage") or "").strip()
+        if stage not in ALLOWED_PROJECT_STAGES:
+            return _bad("stage는 '등록', '대조', '초안' 중 하나여야 합니다")
+        updates.append("stage = %s")
+        params.append(stage)
+    if "extra_check_needed" in body:
+        val = body.get("extra_check_needed")
+        if isinstance(val, list):
+            val = "\n".join(f"- {str(x).strip()}" for x in val if str(x).strip())
+        elif val is not None and not isinstance(val, str):
+            return _bad("extra_check_needed는 문자열 또는 문자열 배열이어야 합니다")
+        updates.append("extra_check_needed = %s")
+        params.append(val)
+    if not updates:
+        return _bad("수정할 필드가 필요합니다(action_title, edited_draft, include_in_draft, review_status, stage, extra_check_needed)")
+
+    with get_cursor(commit=True) as cur:
+        _, err = _get_owned_project(cur, project_id, auth_user_id)
+        if err:
+            return err
+        cur.execute("SELECT action_id FROM actions WHERE action_id = %s AND project_id = %s", (action_id, project_id))
+        if not cur.fetchone():
+            return _bad(f"이 프로젝트의 개선과제가 아닙니다: {action_id}", 404)
+        params.extend([action_id, project_id])
+        cur.execute(f"UPDATE actions SET {', '.join(updates)} WHERE action_id = %s AND project_id = %s", params)
+        cur.execute("UPDATE projects SET updated_at = CURRENT_TIMESTAMP WHERE project_id = %s", (project_id,))
+        cur.execute(
+            """SELECT action_id, project_id, doc_id, category_id, official_clause, review_finding,
+                      action_title, ai_draft, edited_draft, extra_check_needed, evidence_review_ids,
+                      stage, include_in_draft, review_status, updated_at
+               FROM actions WHERE action_id = %s""",
+            (action_id,),
+        )
+        row = _fmt_dt([cur.fetchone()], "updated_at")[0]
+    row["include_in_draft"] = bool(row.get("include_in_draft", 1))
+    row["effective_draft"] = row["edited_draft"] if row.get("edited_draft") is not None else row.get("ai_draft")
+    return jsonify({"ok": True, "data": row})
+
+
+@app.delete("/api/projects/<project_id>/actions/<action_id>")
+@login_required
+def delete_project_action(project_id, action_id, auth_user_id):
+    """개선과제 삭제 (본인 소유 프로젝트만)."""
+    with get_cursor(commit=True) as cur:
+        _, err = _get_owned_project(cur, project_id, auth_user_id)
+        if err:
+            return err
+        cur.execute("DELETE FROM actions WHERE action_id = %s AND project_id = %s", (action_id, project_id))
+        if cur.rowcount == 0:
+            return _bad(f"이 프로젝트의 개선과제가 아닙니다: {action_id}", 404)
+        cur.execute("UPDATE projects SET updated_at = CURRENT_TIMESTAMP WHERE project_id = %s", (project_id,))
+    return jsonify({"ok": True, "deleted_action_id": action_id, "project_id": project_id})
+
+
 # ---------------------------------------------------------------------------
 # 회원가입 / 로그인 (SCR_07, FR-AD-001~005)
 # ---------------------------------------------------------------------------
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-
-
-def _serializer():
-    return URLSafeTimedSerializer(app.config["SECRET_KEY"], salt="festival-review-auth")
-
-
-def _issue_token(user_id):
-    return _serializer().dumps({"user_id": user_id})
-
-
-def _public_user(row):
-    row = dict(row)
-    row.pop("password_hash", None)  # 해시값은 절대 응답에 넣지 않는다
-    if row.get("created_at") is not None and not isinstance(row["created_at"], str):
-        row["created_at"] = row["created_at"].strftime("%Y-%m-%d %H:%M:%S")
-    return row
-
-
-def login_required(view):
-    """Authorization: Bearer <token> 헤더를 검사해 g 대신 kwargs로 user_id를 넘긴다."""
-    @wraps(view)
-    def wrapper(*args, **kwargs):
-        header = request.headers.get("Authorization", "")
-        if not header.startswith("Bearer "):
-            return _bad("로그인이 필요합니다(Authorization: Bearer <token>)", 401)
-        try:
-            data = _serializer().loads(header[7:], max_age=TOKEN_MAX_AGE)
-        except SignatureExpired:
-            return _bad("로그인이 만료되었습니다. 다시 로그인해 주세요", 401)
-        except BadSignature:
-            return _bad("올바르지 않은 토큰입니다", 401)
-        kwargs["auth_user_id"] = data["user_id"]
-        return view(*args, **kwargs)
-    return wrapper
 
 
 @app.post("/api/auth/signup")
@@ -953,12 +1209,25 @@ FALLBACK_CATEGORY_CHECKS = {
 
 def _collect_action_inputs(cur, project, category_id, selection=None):
     fid = project["festival_id"]
+    pid = project.get("project_id")
     cur.execute("SELECT category_name FROM categories WHERE category_id = %s", (category_id,))
     cat = cur.fetchone()
     if not cat:
         return None
-    cur.execute("""SELECT doc_id, year, title, clause_summary, page_ref FROM official_docs
-                   WHERE festival_id = %s AND category_id = %s ORDER BY year DESC, doc_id""", (fid, category_id))
+    if pid:
+        cur.execute(
+            """SELECT doc_id, year, title, clause_summary, page_ref FROM official_docs
+               WHERE festival_id = %s AND category_id = %s AND (project_id IS NULL OR project_id = %s)
+               ORDER BY (project_id IS NULL), year DESC, doc_id""",
+            (fid, category_id, pid),
+        )
+    else:
+        cur.execute(
+            """SELECT doc_id, year, title, clause_summary, page_ref FROM official_docs
+               WHERE festival_id = %s AND category_id = %s AND project_id IS NULL
+               ORDER BY year DESC, doc_id""",
+            (fid, category_id),
+        )
     docs = cur.fetchall()
     cur.execute("""SELECT COUNT(*) AS total, SUM(sentiment = '부정') AS negative
                    FROM reviews WHERE festival_id = %s AND category_id = %s""", (fid, category_id))
@@ -1084,8 +1353,9 @@ def _generate_fallback(project, data):
 
 
 @app.post("/api/projects/<project_id>/actions/generate")
-def generate_action(project_id):
-    """선택한 운영항목의 공식 조항 + 부정 후기로 AI 보완 초안을 만들어 actions에 저장.
+@login_required
+def generate_action(project_id, auth_user_id):
+    """선택한 운영항목의 공식 조항(프로젝트 전용 + 공용만) + 부정 후기로 AI 보완 초안을 만들어 actions에 저장.
     body: {"category_id": "CAT_PARKING", "action_id": "ACT_001"(선택: 있으면 그 과제를 재생성해 덮어씀),
            "use_llm": true(선택: false면 템플릿 강제)}"""
     body = request.get_json(silent=True) or {}
@@ -1101,12 +1371,9 @@ def generate_action(project_id):
         return _bad("category_id는 필수입니다 (CAT_PARKING, CAT_WAIT, CAT_FOOD, CAT_BOOTH)")
 
     with get_cursor() as cur:  # 1) 자료 수집 (LLM 호출 동안 DB 연결을 잡아 두지 않음)
-        cur.execute("""SELECT p.project_id, p.festival_id, p.stage, f.name AS festival_name
-                       FROM projects p JOIN festivals f ON f.festival_id = p.festival_id WHERE p.project_id = %s""",
-                    (project_id,))
-        project = cur.fetchone()
-        if not project:
-            return _bad(f"프로젝트를 찾을 수 없습니다: {project_id}", 404)
+        project, err = _get_owned_project(cur, project_id, auth_user_id, join_festival=True)
+        if err:
+            return err
         if action_id:
             cur.execute("SELECT action_id FROM actions WHERE action_id = %s AND project_id = %s", (action_id, project_id))
             if not cur.fetchone():

@@ -1,39 +1,51 @@
-# 얼렁뚝딱 festival_review API 명세서 (v1.1)
+# 얼렁뚝딱 FestaView API 명세서 (v1.3 · 2026-12-11)
 
 - Base URL (로컬): `http://127.0.0.1:5000`
 - 응답 형식: JSON (UTF-8). 모든 응답에 `ok`(true/false)가 들어 있습니다.
 - CORS: `/api/*` 전체 허용입니다(개발용). 배포할 때는 `.env`의 `CORS_ORIGINS`에 프론트 주소를 넣어 주세요.
-- 인증: `POST /api/auth/login`으로 받은 토큰을 `Authorization: Bearer <token>` 헤더로 보냅니다. 지금은 `/api/auth/me`만 토큰이 필수이고, 나머지 API는 기존처럼 `user_id` 파라미터로 동작합니다.
-- 작성일: 2026-12-09 (v1.1: 8~11번 추가) / 아래 예시 응답은 실제 DB(reviews 667건, 06 적용)에서 받은 값입니다. 배열은 일부만 표시했습니다.
+- **인증 · 접근 권한 (v1.3 적용 완료)**:
+  - `POST /api/auth/signup` 또는 `POST /api/auth/login`으로 발급받은 토큰을 `Authorization: Bearer <token>` 헤더로 보냅니다.
+  - **작업실 API 전체(`/api/projects*`)는 로그인 토큰 필수(`401`) + 본인 소유 프로젝트만 접근 가능(`403` 차단)**입니다.
+  - 후기 조회(`/api/reviews`, `/api/festivals/{festival_id}/reviews`)는 **비로그인 시 10건 제한(`guest_limited: true`)**, 로그인 토큰 포함 시 전체 페이징(`limit` 최대 100)이 해제됩니다.
+- **문서 저장 범위 격리 (v1.3 적용 완료)**:
+  - `POST /api/projects/{project_id}/docs`로 등록한 문서는 `official_docs.project_id`에 연결되어 **해당 프로젝트 전용**으로만 대조·초안 생성에 쓰입니다(타 프로젝트 노출 차단). 나라장터 등 `project_id IS NULL` 문서만 축제 공용으로 공유됩니다.
+- **작업 저장 · 재접속 복원 (v1.3 적용 완료)**:
+  - `GET /api/projects/{project_id}/actions` · `PATCH /api/projects/{project_id}/actions/{action_id}`로 초안 편집본(`edited_draft`), 초안 포함 여부(`include_in_draft`), 검토 상태(`review_status: 검토전|검토중|확정`)를 DB에 저장하고 다른 브라우저 재로그인 시 그대로 복원합니다.
+- 업데이트: `2026-12-11` (`10_add_doc_project_scope_and_action_state.sql` 반영, 단위 테스트 `11/11` 통과)
 
 ## 엔드포인트 한눈에 보기
-| No | Method | URL | 화면 | 설명 |
-|---|---|---|---|---|
-| 1 | GET | `/api/festivals` | SCR_01 홈 | 축제 목록 + 유효 후기 수 + 공식문서 수 |
-| 2 | GET | `/api/festivals/{festival_id}/summary` | SCR_02~03 | 전체 및 4대 항목별 긍정/부정 건수·비율 |
-| 3 | GET | `/api/festivals/{festival_id}/reviews` | SCR_02~03 | 후기 목록(항목·감성·채널 필터) |
-| 4 | GET | `/api/projects` | SCR_04 작업실 | 프로젝트 목록 |
-| 5 | POST | `/api/projects` | SCR_04 | 새 프로젝트 생성 |
-| 6 | POST | `/api/projects/{project_id}/docs` | SCR_05 탭1 | 공식문서 등록(PDF/TXT 업로드 또는 직접 입력) |
-| 7 | GET | `/api/projects/{project_id}/compare` | SCR_05 탭2 | 4대 항목별 공식 조항과 실제 후기 대조 |
-| 8 | POST | `/api/auth/signup` | SCR_07 | 이메일 회원가입(FR-AD-001~003) |
-| 9 | POST | `/api/auth/login` | SCR_07 | 로그인, 토큰 발급(FR-AD-004~005) |
-| 10 | GET | `/api/auth/me` | 공통 | 토큰으로 내 정보 확인 |
-| 11 | POST | `/api/projects/{project_id}/actions/generate` | SCR_05 탭3 | AI 보완 초안 생성·재생성(FR-AD-014~015) |
-| - | GET | `/api/health` | - | DB 연결 확인(테스트용) |
+| No | Method | URL | 권한 | 화면 | 설명 |
+|---|---|---|---|---|---|
+| 1 | GET | `/api/festivals` | 공개 | SCR_01 홈 | 축제 목록 + 유효 후기 수 + 공용 공식문서 수 |
+| 2 | GET | `/api/festivals/{festival_id}/summary` | 공개 | SCR_02~03 | 전체 및 4대 항목별 긍정/부정 건수·비율 |
+| 3 | GET | `/api/festivals/{festival_id}/reviews` | 공개(비로그인 10건 제한) | SCR_02~03 | 후기 목록(항목·감성·채널 필터) |
+| 4 | GET | `/api/projects` | Bearer(본인) | SCR_04 작업실 | 내 프로젝트 목록만 조회 |
+| 5 | POST | `/api/projects` | Bearer(본인) | SCR_04 | 새 프로젝트 생성 |
+| 6 | GET / PATCH / DELETE | `/api/projects/{project_id}` | Bearer(본인) | SCR_04 ⋮ | 단일 프로젝트 상세 조회 · 이름/단계 수정 · 삭제 |
+| 7 | POST | `/api/projects/{project_id}/duplicate` | Bearer(본인) | SCR_04 ⋮ | 프로젝트 복제(전용 문서·개선과제 포함) |
+| 8 | GET / POST | `/api/projects/{project_id}/docs` | Bearer(본인) | SCR_05 탭1 | 공식문서 목록 조회 · 등록(PDF/HWPX/TXT 업로드·직접 입력, PII 마스킹, 원본 즉시 삭제) |
+| 9 | GET | `/api/projects/{project_id}/compare` | Bearer(본인) | SCR_05 탭2 | 4대 항목별 공식 조항(프로젝트 전용+공용만)과 실제 후기 대조 |
+| 10 | GET | `/api/projects/{project_id}/actions` | Bearer(본인) | SCR_05 탭3 | 프로젝트 과제·초안·편집본·검토 상태 전체 조회(재접속 복원) |
+| 11 | PATCH / DELETE | `/api/projects/{project_id}/actions/{action_id}` | Bearer(본인) | SCR_05 탭3 | 초안 편집본(`edited_draft`)·초안 포함(`include_in_draft`)·검토 상태(`review_status`) 저장 / 과제 삭제 |
+| 12 | POST | `/api/projects/{project_id}/actions/generate` | Bearer(본인) | SCR_05 탭3 | 선택 근거 기반 AI 보완 초안 생성·재생성(FR-AD-014~015) |
+| 13 | POST | `/api/auth/signup` | 공개 | SCR_07 | 이메일 회원가입(FR-AD-001~003) |
+| 14 | POST | `/api/auth/login` | 공개 | SCR_07 | 로그인, Bearer 토큰 발급(FR-AD-004~005) |
+| 15 | GET | `/api/auth/me` | Bearer | 공통 | 토큰으로 내 정보 확인 |
+| - | GET | `/api/health` | 공개 | - | DB 연결 확인 + 테이블별 건수 |
 
 **공통 오류 응답**
 ```json
-{ "ok": false, "error": "프로젝트를 찾을 수 없습니다: PRJ_999" }
+{ "ok": false, "error": "본인의 프로젝트만 접근할 수 있습니다" }
 ```
 | 코드 | 상황 |
 |---|---|
 | 400 | 파라미터나 본문 값이 잘못됨 |
 | 401 | 로그인 실패, 토큰 없음·만료·위조 |
+| 403 | 다른 사용자의 프로젝트·문서·초안에 접근 시도 |
 | 404 | 없는 축제, 프로젝트, 회원, 개선과제이거나 없는 URL |
 | 409 | 이미 가입된 이메일 |
 | 413 | 업로드 파일이 10MB를 넘음 |
-| 422 | PDF에서 텍스트를 추출하지 못함(스캔 이미지 PDF), 또는 초안을 만들 자료(조항·부정 후기)가 없음 |
+| 422 | PDF/HWPX 텍스트 추출 실패, 선택 근거 범위 오류, 또는 초안을 만들 자료가 없음 |
 | 500 | DB 연결 오류 등. `detail`에 원인이 들어 있습니다. |
 
 **코드값**
@@ -41,6 +53,7 @@
 - sentiment: `긍정`, `부정`
 - source(채널): `네이버 블로그`, `네이버 카페`, `네이버 지도`, `카카오맵`
 - stage: `등록`, `대조`, `초안`
+- review_status: `검토전`, `검토중`, `확정`
 - festival_id: 가상 `FST_DEMO_01~04`, 실제(상주) `FST_REAL_01~03`
 
 ---
