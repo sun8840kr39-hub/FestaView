@@ -1,0 +1,49 @@
+{
+  "festival_id": "FST_REAL_DY_01",
+  "festival_name": "담양대나무축제",
+  "raw_posts": 244,
+  "clean_posts": 230,
+  "overall": {
+    "total": 915,
+    "positive": 692,
+    "negative": 223,
+    "positive_pct": 75.6,
+    "negative_pct": 24.4,
+    "avg_score": 0.8
+  },
+  "by_category": {
+    "주차": {
+      "total": 155,
+      "positive": 84,
+      "negative": 71,
+      "positive_pct": 54.2,
+      "negative_pct": 45.8,
+      "avg_score": -0.03
+    },
+    "대기 줄": {
+      "total": 110,
+      "positive": 48,
+      "negative": 62,
+      "positive_pct": 43.6,
+      "negative_pct": 56.4,
+      "avg_score": -0.02
+    },
+    "먹거리": {
+      "total": 226,
+      "positive": 201,
+      "negative": 25,
+      "positive_pct": 88.9,
+      "negative_pct": 11.1,
+      "avg_score": 1.15
+    },
+    "부스": {
+      "total": 424,
+      "positive": 359,
+      "negative": 65,
+      "positive_pct": 84.7,
+      "negative_pct": 15.3,
+      "avg_score": 1.12
+    }
+  },
+  "tagged_count": 727
+}
