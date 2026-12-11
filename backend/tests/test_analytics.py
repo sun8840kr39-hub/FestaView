@@ -77,10 +77,33 @@ class FakeAnalyticsCursor:
     def execute(self, sql, params=()):
         s = " ".join(sql.split())
         self.rows = []
-        if s.startswith("SELECT festival_id, name, region FROM festivals"):
-            self.rows = [{"festival_id": "FEST_A", "name": "검증 축제", "region": "상주"}] if params[0] == "FEST_A" else []
+        if s.startswith("SELECT festival_id, name, region"):
+            if params[0] in ("FEST_A", "FST_REAL_DY_01"):
+                self.rows = [{"festival_id": params[0], "name": "검증 축제", "region": "상주", "analysis_period": "2025~2026"}]
+        elif s.startswith("SELECT category_id, category_name FROM categories"):
+            self.rows = [
+                {"category_id": "CAT_PARKING", "category_name": "주차"},
+                {"category_id": "CAT_FOOD", "category_name": "먹거리"},
+                {"category_id": "CAT_BOOTH", "category_name": "부스"},
+            ]
+        elif "FROM reviews r JOIN festivals f" in s:
+            self.rows = [
+                {"festival_id": "FST_REAL_DY_01", "festival_name": "담양대나무축제", "category_id": "CAT_PARKING", "sentiment": "부정", "created_at": "2025-05-05"},
+                {"festival_id": "FST_DEMO_03", "festival_name": "솔바람 해변 로컬 미식 대전", "category_id": "CAT_FOOD", "sentiment": "긍정", "created_at": "2025-08-01"},
+                {"festival_id": "FST_REAL_02", "festival_name": "상주이야기축제", "category_id": "CAT_BOOTH", "sentiment": "긍정", "created_at": "2025-09-20"},
+                {"festival_id": "FST_REAL_01", "festival_name": "상주곶감축제", "category_id": "CAT_PARKING", "sentiment": "부정", "created_at": "2026-01-15"},
+                {"festival_id": "FST_REAL_DY_01", "festival_name": "담양대나무축제", "category_id": "CAT_BOOTH", "sentiment": "긍정", "created_at": None},
+            ]
         elif "FROM reviews r" in s:
-            self.rows = [dict(r) for r in SAMPLE_REVIEWS if r["festival_id"] == params[0]]
+            if params[0] == "FST_REAL_DY_01":
+                self.rows = [
+                    {"review_id": "D1", "year": 2025, "sentiment": "긍정", "content": "어린이날 오전에 방문했는데 좋았어요.", "created_at": "2025-05-05"},
+                    {"review_id": "D2", "year": 2025, "sentiment": "부정", "content": "비가 와서 야간에 주차가 불편했어요.", "created_at": "2025-05-15"},
+                    {"review_id": "D3", "year": 2025, "sentiment": "긍정", "content": "사전 안내가 잘 되어 있어요.", "created_at": "2025-04-20"},
+                    {"review_id": "D4", "year": 2025, "sentiment": "부정", "content": "날짜 없는 후기예요.", "created_at": None},
+                ]
+            else:
+                self.rows = [dict(r) for r in SAMPLE_REVIEWS if r["festival_id"] == params[0]]
 
     def fetchone(self):
         return self.rows[0] if self.rows else None
@@ -176,6 +199,40 @@ class AnalyticsTests(unittest.TestCase):
         post_res = self.client.post("/api/analytics/highlights", json={"texts": ["🍜 맛있고 최고예요!"]})
         self.assertEqual(post_res.status_code, 200)
         self.assertEqual(post_res.get_json()["count"], 1)
+
+    def test_festival_timing_event_comparison_and_signals(self):
+        res = self.client.get("/api/festivals/FST_REAL_DY_01/timing")
+        self.assertEqual(res.status_code, 200)
+        body = res.get_json()
+        self.assertEqual(body["meta"]["null_date_count"], 1)
+        buckets = {b["bucket"]: b["total"] for b in body["event_period_comparison"]}
+        self.assertEqual(buckets["개최 전"], 1)      # 2025-04-20
+        self.assertEqual(buckets["개최 기간 중"], 1)  # 2025-05-05
+        self.assertEqual(buckets["종료 직후"], 1)     # 2025-05-15
+        self.assertEqual(buckets["날짜 미상"], 1)     # None
+
+        # Context signals (어린이날 / 오전 / 야간 / 비가)
+        day_map = {x["label"]: x["total"] for x in body["context_signals"]["day_type"]}
+        time_map = {x["label"]: x["total"] for x in body["context_signals"]["time_of_day"]}
+        weather_map = {x["label"]: x["total"] for x in body["context_signals"]["weather"]}
+        self.assertEqual(day_map["주말·연휴·어린이날"], 1)
+        self.assertEqual(time_map["오전"], 1)
+        self.assertEqual(time_map["저녁·야간"], 1)
+        self.assertEqual(weather_map["우천(비)"], 1)
+
+    def test_seasonal_sentiment_post_date_and_event_basis(self):
+        res = self.client.get("/api/analytics/seasons")
+        self.assertEqual(res.status_code, 200)
+        body = res.get_json()
+        self.assertEqual(body["meta"]["null_date_excluded"], 1)
+        seasons = {s["season"]: s["total"] for s in body["data"]}
+        self.assertEqual(seasons, {"봄": 1, "여름": 1, "가을": 1, "겨울": 1})
+
+        # basis=event includes null-date review using festival's event season (봄)
+        ev_res = self.client.get("/api/analytics/seasons?basis=event")
+        self.assertEqual(ev_res.status_code, 200)
+        ev_seasons = {s["season"]: s["total"] for s in ev_res.get_json()["data"]}
+        self.assertEqual(ev_seasons["봄"], 2)
 
 
 if __name__ == "__main__":

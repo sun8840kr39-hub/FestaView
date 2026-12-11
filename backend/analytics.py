@@ -18,6 +18,98 @@ from flask import Blueprint, jsonify, request
 LEXICON_VERSION = "KNU-5pt-v1.2"
 SENTIMENTS = ("긍정", "부정")
 
+# 축제별 대표 개최 기간 (월-일 기준, 연도별 반복 개최 축제 대조용)
+# (start_month, start_day, end_month, end_day, label, event_season)
+FESTIVAL_EVENT_WINDOWS = {
+    "FST_REAL_01": (1, 10, 1, 26, "1월 중순~하순 (겨울)", "겨울"),      # 상주곶감축제
+    "FST_REAL_02": (9, 15, 9, 30, "9월 하순 (가을)", "가을"),           # 상주이야기축제
+    "FST_REAL_03": (9, 25, 10, 10, "9월 말~10월 초 (가을)", "가을"),    # 상주세계모자페스티벌
+    "FST_REAL_DY_01": (5, 1, 5, 10, "5월 초 어린이날 연휴 (봄)", "봄"), # 담양대나무축제
+    "FST_DEMO_01": (4, 1, 4, 15, "4월 상순~중순 (봄)", "봄"),           # 한빛 강변 봄꽃축제
+    "FST_DEMO_02": (12, 10, 12, 28, "12월 중순~하순 (겨울)", "겨울"),   # 별빛 호수 야간 미디어 페스타
+    "FST_DEMO_03": (7, 25, 8, 10, "7월 말~8월 초 (여름)", "여름"),      # 솔바람 해변 로컬 미식 대전
+    "FST_DEMO_04": (10, 10, 10, 25, "10월 중순~하순 (가을)", "가을"),   # 청람 숲속 가족 체험 페스티벌
+}
+
+SEASON_ORDER = [
+    ("봄", "3~5월", {3, 4, 5}),
+    ("여름", "6~8월", {6, 7, 8}),
+    ("가을", "9~11월", {9, 10, 11}),
+    ("겨울", "12~2월", {12, 1, 2}),
+]
+
+TIMING_CONTEXT_GROUPS = {
+    "day_type": [
+        ("주말·연휴·어린이날", ["주말", "토요일", "일요일", "연휴", "어린이날", "공휴일"]),
+        ("평일", ["평일", "월요일", "화요일", "수요일", "목요일", "금요일"]),
+    ],
+    "time_of_day": [
+        ("오전", ["오전", "아침", "일찍", "오픈런"]),
+        ("오후", ["오후", "점심", "낮에", "낮시간"]),
+        ("저녁·야간", ["저녁", "야간", "밤에", "야경", "불빛", "조명"]),
+    ],
+    "weather": [
+        ("우천(비)", ["비가", "비를", "비오는", "비 오는", "비와서", "우천", "우산", "장마"]),
+        ("추위·한파", ["추워", "춥", "한파", "칼바람", "영하"]),
+        ("더위·폭염", ["더워", "덥", "폭염", "뙤약볕", "그늘막"]),
+    ],
+}
+
+
+def _month_to_season(month: int) -> str:
+    for name, _, months in SEASON_ORDER:
+        if month in months:
+            return name
+    return "미상"
+
+
+def _classify_event_bucket(created_at_str, window):
+    """후기 작성일(YYYY-MM-DD)과 축제 대표 개최 기간(월-일)을 대조해 구간을 반환한다."""
+    if not created_at_str:
+        return "날짜 미상"
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})", str(created_at_str))
+    if not m:
+        return "날짜 미상"
+    if not window:
+        return "비시즌"
+    from datetime import date
+    yr, mo, dy = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    try:
+        post_d = date(yr, mo, dy)
+    except ValueError:
+        return "날짜 미상"
+    sm, sd, em, ed, _, _ = window
+
+    # 연말~연초 걸침 대비: yr-1, yr, yr+1 중 가장 가까운 개최 기간과 비교
+    best_bucket = "비시즌"
+    for cand_y in (yr - 1, yr, yr + 1):
+        try:
+            start_d = date(cand_y, sm, sd)
+            end_y = cand_y + (1 if (em, ed) < (sm, sd) else 0)
+            end_d = date(end_y, em, ed)
+        except ValueError:
+            continue
+        if start_d <= post_d <= end_d:
+            return "개최 기간 중"
+        diff_before = (start_d - post_d).days
+        diff_after = (post_d - end_d).days
+        if 1 <= diff_after <= 14:
+            best_bucket = "종료 직후"
+        elif 1 <= diff_before <= 30 and best_bucket == "비시즌":
+            best_bucket = "개최 전"
+    return best_bucket
+
+
+def _sentiment_stats(pos: int, neg: int):
+    tot = pos + neg
+    return {
+        "total": tot,
+        "positive": pos,
+        "negative": neg,
+        "positive_pct": round(100.0 * pos / tot, 1) if tot else 0.0,
+        "negative_pct": round(100.0 * neg / tot, 1) if tot else 0.0,
+    }
+
 # 1) 단순 안내·가정형 예외 (0점 중립)
 FALSE_NEG_GUIDES = [
     "놓치면 아쉬", "놓치면 아쉽", "혼잡할 수 있", "불편할 수 있", "복잡할 수 있",
@@ -403,6 +495,214 @@ def register_analytics(app, get_cursor, optional_auth_user_id, guest_review_limi
             "ok": True,
             "lexicon_version": LEXICON_VERSION,
             "data": analyze_sentence(str(text)),
+        })
+
+    @bp.get("/api/festivals/<festival_id>/timing")
+    def festival_timing(festival_id):
+        """개별 축제의 개최 시기 대조(작성일 vs 실제 개최기간) · 연도/월별 추이 · 시간대/연휴/날씨 이슈 분석."""
+        where_sql, params, filters, err = _build_review_filter(festival_id)
+        if err:
+            return jsonify({"ok": False, "error": err[0]}), err[1]
+
+        with get_cursor() as cur:
+            cur.execute(
+                "SELECT festival_id, name, region, analysis_period FROM festivals WHERE festival_id = %s",
+                (festival_id,),
+            )
+            festival = cur.fetchone()
+            if not festival:
+                return jsonify({"ok": False, "error": f"축제를 찾을 수 없습니다: {festival_id}"}), 404
+            cur.execute(
+                f"""SELECT r.review_id, r.year, r.sentiment, r.content,
+                           DATE_FORMAT(r.created_at, '%%Y-%%m-%%d') AS created_at
+                    FROM reviews r WHERE {where_sql} ORDER BY r.review_id""",
+                params,
+            )
+            rows = cur.fetchall()
+
+        window = FESTIVAL_EVENT_WINDOWS.get(festival_id)
+        bucket_order = ["개최 전", "개최 기간 중", "종료 직후", "비시즌", "날짜 미상"]
+        bucket_counts = {b: [0, 0] for b in bucket_order}  # [pos, neg]
+        monthly = defaultdict(lambda: [0, 0])
+        yearly = defaultdict(lambda: [0, 0])
+        null_date_count = 0
+
+        ctx_counts = {
+            grp: {label: {"pos": 0, "neg": 0, "review_ids": []} for label, _ in items}
+            for grp, items in TIMING_CONTEXT_GROUPS.items()
+        }
+
+        for r in rows:
+            is_pos = r["sentiment"] == "긍정"
+            dt = r.get("created_at")
+            if not dt:
+                null_date_count += 1
+            else:
+                ym = str(dt)[:7]
+                monthly[ym][0 if is_pos else 1] += 1
+                yr = int(str(dt)[:4])
+                yearly[yr][0 if is_pos else 1] += 1
+
+            b = _classify_event_bucket(dt, window)
+            bucket_counts[b][0 if is_pos else 1] += 1
+
+            content = r.get("content") or ""
+            for grp, items in TIMING_CONTEXT_GROUPS.items():
+                for label, kws in items:
+                    if any(k in content for k in kws):
+                        entry = ctx_counts[grp][label]
+                        entry["pos" if is_pos else "neg"] += 1
+                        entry["review_ids"].append(r["review_id"])
+
+        event_comparison = [
+            {"bucket": b, **_sentiment_stats(bucket_counts[b][0], bucket_counts[b][1])}
+            for b in bucket_order
+        ]
+        monthly_trend = [
+            {"ym": ym, "year": int(ym[:4]), "month": int(ym[5:7]), **_sentiment_stats(v[0], v[1])}
+            for ym, v in sorted(monthly.items())
+        ]
+        yearly_trend = [
+            {"year": yr, **_sentiment_stats(v[0], v[1])}
+            for yr, v in sorted(yearly.items())
+        ]
+        context_signals = {
+            grp: [
+                {
+                    "label": label,
+                    **_sentiment_stats(entry["pos"], entry["neg"]),
+                    "review_ids": entry["review_ids"],
+                }
+                for label, entry in grp_map.items()
+            ]
+            for grp, grp_map in ctx_counts.items()
+        }
+
+        return jsonify({
+            "ok": True,
+            "festival": festival,
+            "filters": filters,
+            "meta": {
+                "date_basis": "후기 작성일(created_at) 기준 대조, 날짜 미상(NULL) 별도 분리",
+                "event_window_label": window[4] if window else "개최 기간 미등록",
+                "event_season": window[5] if window else None,
+                "total_reviews": len(rows),
+                "dated_reviews": len(rows) - null_date_count,
+                "null_date_count": null_date_count,
+            },
+            "event_period_comparison": event_comparison,
+            "yearly_trend": yearly_trend,
+            "monthly_trend": monthly_trend,
+            "context_signals": context_signals,
+        })
+
+    @bp.get("/api/analytics/seasons")
+    def seasonal_sentiment():
+        """전체 축제 통합 봄·여름·가을·겨울 4계절별 감성 분석 API.
+        파라미터:
+          - basis: 'event'(축제 대표 개최 계절 기준) | 'post_date'(기본, 후기 작성 월 기준, 날짜 미상 제외)
+          - type:  'real' | 'demo' (선택)
+          - category_id, source (선택)"""
+        basis = (request.args.get("basis") or "post_date").strip()
+        if basis not in ("post_date", "event"):
+            return jsonify({"ok": False, "error": "basis는 'post_date' 또는 'event'만 가능합니다"}), 400
+        ftype = (request.args.get("type") or "").strip() or None
+        if ftype and ftype not in ("real", "demo"):
+            return jsonify({"ok": False, "error": "type은 'real' 또는 'demo'만 가능합니다"}), 400
+        category_id = (request.args.get("category_id") or "").strip() or None
+        source = (request.args.get("source") or "").strip() or None
+
+        where, params = [], []
+        if ftype == "real":
+            where.append("LEFT(r.festival_id, 9) = 'FST_REAL_'")
+        elif ftype == "demo":
+            where.append("LEFT(r.festival_id, 9) = 'FST_DEMO_'")
+        if category_id:
+            where.append("r.category_id = %s")
+            params.append(category_id)
+        if source:
+            where.append("r.source = %s")
+            params.append(source)
+        where_sql = ("WHERE " + " AND ".join(where)) if where else ""
+
+        with get_cursor() as cur:
+            cur.execute("SELECT category_id, category_name FROM categories ORDER BY sort_order")
+            cats = cur.fetchall()
+            cur.execute(
+                f"""SELECT r.festival_id, f.name AS festival_name, r.category_id, r.sentiment,
+                           DATE_FORMAT(r.created_at, '%%Y-%%m-%%d') AS created_at
+                    FROM reviews r JOIN festivals f ON f.festival_id = r.festival_id
+                    {where_sql}""",
+                params,
+            )
+            rows = cur.fetchall()
+
+        season_data = {
+            name: {
+                "pos": 0, "neg": 0,
+                "cats": {c["category_id"]: [0, 0] for c in cats},
+                "fests": defaultdict(lambda: {"name": "", "count": 0}),
+            }
+            for name, _, _ in SEASON_ORDER
+        }
+        excluded_null_dates = 0
+
+        for r in rows:
+            if basis == "event":
+                win = FESTIVAL_EVENT_WINDOWS.get(r["festival_id"])
+                season = win[5] if win else "미상"
+            else:
+                dt = r.get("created_at")
+                if not dt:
+                    excluded_null_dates += 1
+                    continue
+                season = _month_to_season(int(str(dt)[5:7]))
+
+            if season not in season_data:
+                continue
+            sd = season_data[season]
+            is_pos = r["sentiment"] == "긍정"
+            sd["pos" if is_pos else "neg"] += 1
+            if r["category_id"] in sd["cats"]:
+                sd["cats"][r["category_id"]][0 if is_pos else 1] += 1
+            finfo = sd["fests"][r["festival_id"]]
+            finfo["name"] = r["festival_name"]
+            finfo["count"] += 1
+
+        result = []
+        for name, months_label, _ in SEASON_ORDER:
+            sd = season_data[name]
+            result.append({
+                "season": name,
+                "months": months_label,
+                **_sentiment_stats(sd["pos"], sd["neg"]),
+                "by_category": [
+                    {
+                        "category_id": c["category_id"],
+                        "category_name": c["category_name"],
+                        **_sentiment_stats(sd["cats"][c["category_id"]][0], sd["cats"][c["category_id"]][1]),
+                    }
+                    for c in cats
+                ],
+                "festivals": sorted(
+                    [{"festival_id": fid, "name": v["name"], "count": v["count"]} for fid, v in sd["fests"].items()],
+                    key=lambda x: -x["count"],
+                ),
+            })
+
+        return jsonify({
+            "ok": True,
+            "basis": basis,
+            "filters": {"type": ftype, "category_id": category_id, "source": source},
+            "meta": {
+                "total_reviews_scanned": len(rows),
+                "null_date_excluded": excluded_null_dates,
+                "basis_description": (
+                    "축제 대표 개최 계절 기준 집계" if basis == "event"
+                    else "후기 작성일(created_at) 월 기준 집계 (날짜 미상 NULL 제외)"
+                ),
+            },
+            "data": result,
         })
 
     app.register_blueprint(bp)

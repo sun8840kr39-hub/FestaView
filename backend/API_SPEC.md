@@ -1,4 +1,4 @@
-# 얼렁뚝딱 FestaView API 명세서 (v1.4 · 2026-12-11)
+# 얼렁뚝딱 FestaView API 명세서 (v1.5 · 2026-12-11)
 
 - Base URL (로컬): `http://127.0.0.1:5000`
 - 응답 형식: JSON (UTF-8). 모든 응답에 `ok`(true/false)가 들어 있습니다.
@@ -11,10 +11,11 @@
   - `POST /api/projects/{project_id}/docs`로 등록한 문서는 `official_docs.project_id`에 연결되어 **해당 프로젝트 전용**으로만 대조·초안 생성에 쓰입니다(타 프로젝트 노출 차단). 나라장터 등 `project_id IS NULL` 문서만 축제 공용으로 공유됩니다.
 - **작업 저장 · 재접속 복원 (v1.3 적용 완료)**:
   - `GET /api/projects/{project_id}/actions` · `PATCH /api/projects/{project_id}/actions/{action_id}`로 초안 편집본(`edited_draft`), 초안 포함 여부(`include_in_draft`), 검토 상태(`review_status: 검토전|검토중|확정`)를 DB에 저장하고 다른 브라우저 재로그인 시 그대로 복원합니다.
-- **소셜 로그인 OAuth 2.0 & 분석 화면(형광펜·워드클라우드) API 추가 (v1.4 적용 완료)**:
+- **소셜 로그인 OAuth 2.0 & 분석 화면(형광펜·워드클라우드·개최시기·계절) API 추가 (v1.5 적용 완료)**:
   - 구글·카카오·네이버 소셜 로그인(`backend/oauth.py`): `GET /api/auth/oauth/providers`, `/<provider>/login`, `/<provider>/callback` (카카오 `KOE205` 수정 반영)
   - 워드클라우드·형광펜(`backend/analytics.py`): `GET /api/festivals/{festival_id}/terms`, `GET /api/festivals/{festival_id}/terms/reviews`, `POST /api/analytics/highlights` (JS UTF-16 `start/end` 기준, 오매칭 차단)
-- 업데이트: `2026-12-11` (`10~13 SQL` 공용 DB 반영 완료, 단위 테스트 `22/22` 통과)
+  - 개최일 대조·시기·계절 분석(`backend/analytics.py`): `GET /api/festivals/{festival_id}/timing` (개최 전/기간 중/종료 직후/비시즌/날짜 미상 대조 + 연·월 추이 + 주말·시간대·날씨 이슈), `GET /api/analytics/seasons` (봄·여름·가을·겨울 4계절 감성 비교)
+- 업데이트: `2026-12-11` (`10~13 SQL` 공용 DB 반영 완료, 단위 테스트 `24/24` 통과)
 
 ## 엔드포인트 한눈에 보기
 | No | Method | URL | 권한 | 화면 | 설명 |
@@ -40,6 +41,8 @@
 | 19 | GET | `/api/festivals/{festival_id}/terms` | 공개 | SCR_02 | 워드클라우드용 감성 표현별 집계(문장 수·이중부정 분리·`review_ids`) |
 | 20 | GET | `/api/festivals/{festival_id}/terms/reviews` | 공개(비로그인 10건 제한) | SCR_02~03 | 워드클라우드 표현 클릭 시 해당 후기 + JS UTF-16 `highlights` 반환 |
 | 21 | POST | `/api/analytics/highlights` | 공개 | 공통 | 임의 문장/배치의 JS UTF-16 형광펜 위치(`highlights`) 계산 헬퍼 |
+| 22 | GET | `/api/festivals/{festival_id}/timing` | 공개 | SCR_02 | 개최일 대조(전/중/후/비시즌/미상) · 연/월 추이 · 시간대/연휴/날씨 이슈 분석 |
+| 23 | GET | `/api/analytics/seasons` | 공개 | SCR_02 | 전체 축제 통합 봄·여름·가을·겨울 4계절 감성·항목 비교 (`?basis=post_date|event`) |
 | - | GET | `/api/health` | 공개 | - | DB 연결 확인 + 테이블별 건수 |
 
 **공통 오류 응답**
