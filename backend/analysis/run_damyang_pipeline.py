@@ -24,13 +24,13 @@ def clean_text(s):
 
 def clean_date(s):
     if not isinstance(s, str):
-        return "2025-05-05"
+        return None
     m = re.search(r"(\d{4})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})", s)
     if not m:
-        return "2025-05-05"
+        return None
     y, mo, day = m.groups()
     d = pd.to_datetime(f"{y}-{mo}-{day}", format="%Y-%m-%d", errors="coerce")
-    return "2025-05-05" if pd.isna(d) else d.strftime("%Y-%m-%d")
+    return None if pd.isna(d) else d.strftime("%Y-%m-%d")
 
 # 2. 4대 운영 항목 + DB 12개 공식 tag_id 매핑
 CATEGORY_RULES = {
@@ -181,8 +181,8 @@ def main():
                 "festival_id": "FST_REAL_DY_01",
                 "festival_name": "담양대나무축제",
                 "source": "네이버 블로그",
-                "post_date": r["post_date"],
-                "year": int(r["post_date"][:4]),
+                "post_date": r["post_date"] or "",
+                "year": int(r["post_date"][:4]) if r["post_date"] else 2025,
                 "category_id": best_cid,
                 "category_name": CATEGORY_RULES[best_cid]["name"],
                 "tag_id": tag_id or "",
@@ -242,9 +242,10 @@ def main():
     for idx, r in enumerate(out_df.itertuples(index=False), start=1):
         rid = f"REV_DY_{idx:04d}"
         tid = esc(r.tag_id) if r.tag_id else "NULL"
+        dt_sql = esc(r.post_date) if r.post_date else "NULL"
         val_rows.append(
             f"({esc(rid)}, 'FST_REAL_DY_01', {int(r.year)}, {esc(r.source)}, "
-            f"{esc(r.category_id)}, {tid}, {esc(r.sentiment)}, {esc(r.sentence)}, {esc(r.post_date)})"
+            f"{esc(r.category_id)}, {tid}, {esc(r.sentiment)}, {esc(r.sentence)}, {dt_sql})"
         )
     sql_lines.append(",\n".join(val_rows) + ";")
     sql_lines.append("")

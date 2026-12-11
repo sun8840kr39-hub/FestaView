@@ -1445,6 +1445,9 @@ def generate_action(project_id, auth_user_id):
 from oauth import register_oauth
 register_oauth(app, get_cursor, _next_id, _public_user, _issue_token, TOKEN_MAX_AGE)
 
+from analytics import register_analytics
+register_analytics(app, get_cursor, _optional_auth_user_id, GUEST_REVIEW_LIMIT)
+
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=int(os.getenv("PORT", "5000")), debug=True)
