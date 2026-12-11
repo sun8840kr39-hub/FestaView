@@ -163,6 +163,40 @@ def festival_sentiment():
     return jsonify({"ok": True, "count": len(rows), "data": rows})
 
 
+# ---------------------------------------------------------------------------
+# ① reviews 분석 컬럼 연결 (14_add_review_analysis_columns.sql 실행 후 활성화)
+# 마이그레이션 전 DB에서도 서버가 죽지 않도록 컬럼 유무를 확인해서 SELECT에 붙인다.
+# ---------------------------------------------------------------------------
+_ANALYSIS_READY = False
+
+
+def _analysis_ready(cur):
+    """reviews.sentiment_score 컬럼 + analysis_runs 테이블이 있으면 True (한 번 확인되면 기억)."""
+    global _ANALYSIS_READY
+    if not _ANALYSIS_READY:
+        cur.execute(
+            """SELECT COUNT(*) AS n FROM information_schema.columns
+               WHERE table_schema = DATABASE() AND table_name = 'reviews' AND column_name = 'sentiment_score'"""
+        )
+        row = cur.fetchone()
+        has_col = bool(row and row["n"])
+        cur.execute(
+            """SELECT COUNT(*) AS n FROM information_schema.tables
+               WHERE table_schema = DATABASE() AND table_name = 'analysis_runs'"""
+        )
+        row = cur.fetchone()
+        _ANALYSIS_READY = has_col and bool(row and row["n"])
+    return _ANALYSIS_READY
+
+
+def _analysis_select(cur):
+    """후기 SELECT에 덧붙일 분석 컬럼. 미분석 행은 null로 나간다."""
+    if _analysis_ready(cur):
+        return ", r.sentiment_score, r.sentiment_level, r.matched_tokens, r.run_id AS analysis_run_id"
+    return (", NULL AS sentiment_score, NULL AS sentiment_level, NULL AS matched_tokens,"
+            " NULL AS analysis_run_id")
+
+
 @app.get("/api/reviews")
 def list_reviews():
     """후기 조회. 필터: festival_id, category_id, tag_id(none=미분류), sentiment / 페이지: limit(최대 100), offset."""
@@ -195,6 +229,7 @@ def list_reviews():
         SELECT r.review_id, r.festival_id, f.name AS festival_name, r.year, r.source,
                r.category_id, c.category_name, r.tag_id, t.tag_name,
                r.sentiment, r.content, DATE_FORMAT(r.created_at, '%%Y-%%m-%%d') AS created_at
+               {{analysis_cols}}
         FROM reviews r
         JOIN festivals f  ON f.festival_id = r.festival_id
         JOIN categories c ON c.category_id = r.category_id
@@ -206,7 +241,7 @@ def list_reviews():
     with get_cursor() as cur:
         cur.execute(f"SELECT COUNT(*) AS n FROM reviews r {where_sql}", params)
         total = cur.fetchone()["n"]
-        cur.execute(sql, params + [limit, offset])
+        cur.execute(sql.replace("{analysis_cols}", _analysis_select(cur)), params + [limit, offset])
         rows = cur.fetchall()
     return jsonify({
         "ok": True,
@@ -256,6 +291,7 @@ def festival_summary(festival_id):
             (festival_id,),
         )
         rows = cur.fetchall()
+        analysis, cat_scores = _summary_analysis(cur, festival_id)
 
     categories = []
     for row in rows:
@@ -268,6 +304,7 @@ def festival_summary(festival_id):
             "negative": neg,
             "positive_pct": _pct(pos, total),
             "negative_pct": _pct(neg, total),
+            "avg_score": cat_scores.get(row["category_id"]),  # ④ 분석 평균 점수(미분석 null)
         })
     total = sum(c["total"] for c in categories)
     pos = sum(c["positive"] for c in categories)
@@ -278,7 +315,63 @@ def festival_summary(festival_id):
         "overall": {"total": total, "positive": pos, "negative": neg,
                     "positive_pct": _pct(pos, total), "negative_pct": _pct(neg, total)},
         "categories": categories,
+        "analysis": analysis,  # ④ 분석 이력·중립 제외 건수 메타
     })
+
+
+def _summary_analysis(cur, festival_id):
+    """④ /summary용 분석 메타. (analysis 블록, {category_id: 평균점수}) 반환.
+    마이그레이션 전이면 available=False 로 비워서 돌려준다."""
+    empty = {"available": False, "analyzed_count": 0, "unanalyzed_count": None, "avg_score": None,
+             "level_distribution": {}, "neutral_excluded_count": None, "latest_run": None, "runs": []}
+    if not _analysis_ready(cur):
+        return empty, {}
+
+    cur.execute(
+        """SELECT COUNT(*) AS total, COUNT(sentiment_score) AS analyzed, AVG(sentiment_score) AS avg_score
+           FROM reviews WHERE festival_id = %s""",
+        (festival_id,),
+    )
+    agg = cur.fetchone()
+    cur.execute(
+        """SELECT sentiment_level, COUNT(*) AS n FROM reviews
+           WHERE festival_id = %s AND sentiment_level IS NOT NULL
+           GROUP BY sentiment_level""",
+        (festival_id,),
+    )
+    levels = {r["sentiment_level"]: int(r["n"]) for r in cur.fetchall()}
+    level_order = ("강한 긍정", "약한 긍정", "약한 부정", "강한 부정")
+    level_distribution = {k: levels.pop(k, 0) for k in level_order}
+    level_distribution.update(levels)  # 정의 밖 값이 있으면 뒤에 그대로 붙임
+
+    cur.execute(
+        """SELECT category_id, ROUND(AVG(sentiment_score), 2) AS avg_score FROM reviews
+           WHERE festival_id = %s AND sentiment_score IS NOT NULL GROUP BY category_id""",
+        (festival_id,),
+    )
+    cat_scores = {r["category_id"]: float(r["avg_score"]) for r in cur.fetchall()}
+
+    cur.execute(
+        """SELECT run_id, method, lexicon_rules, script_name, raw_post_count, clean_post_count,
+                  analyzed_sentence_count, neutral_excluded_count, note,
+                  DATE_FORMAT(run_at, '%%Y-%%m-%%d %%H:%%i:%%s') AS run_at
+           FROM analysis_runs WHERE festival_id = %s ORDER BY run_at DESC, run_id DESC""",
+        (festival_id,),
+    )
+    runs = cur.fetchall()
+    latest = runs[0] if runs else None
+    total, analyzed = int(agg["total"]), int(agg["analyzed"])
+    return {
+        "available": True,
+        "analyzed_count": analyzed,                 # 점수가 연결된 후기 수
+        "unanalyzed_count": total - analyzed,       # 아직 분석 결과가 없는 후기 수
+        "avg_score": round(float(agg["avg_score"]), 2) if agg["avg_score"] is not None else None,
+        "level_distribution": level_distribution if analyzed else {},
+        # 최신 분석에서 중립(0점)이라 빠진 문장 수. 기록이 없으면 null(화면에서는 '미기록' 표시)
+        "neutral_excluded_count": latest["neutral_excluded_count"] if latest else None,
+        "latest_run": latest,
+        "runs": runs,                               # 분석 이력(최신순)
+    }, cat_scores
 
 
 @app.get("/api/festivals/<festival_id>/reviews")
@@ -318,10 +411,12 @@ def festival_reviews(festival_id):
             return jsonify({"ok": False, "error": f"축제를 찾을 수 없습니다: {festival_id}"}), 404
         cur.execute(f"SELECT COUNT(*) AS n FROM reviews r WHERE {where_sql}", params)
         total = cur.fetchone()["n"]
+        analysis_cols = _analysis_select(cur)
         cur.execute(
             f"""
             SELECT r.review_id, r.category_id, c.category_name, r.tag_id, t.tag_name,
                    r.sentiment, r.source, r.content, DATE_FORMAT(r.created_at, '%%Y-%%m-%%d') AS created_at
+                   {analysis_cols}
             FROM reviews r
             JOIN categories c ON c.category_id = r.category_id
             LEFT JOIN tags t  ON t.tag_id = r.tag_id
