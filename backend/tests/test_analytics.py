@@ -151,6 +151,17 @@ class AnalyticsTests(unittest.TestCase):
         wait_terms = {h["term"] for h in real_wait["highlights"] if h["polarity"] == "부정"}
         self.assertTrue({"오래 기다", "자리가 없"}.issubset(wait_terms))
 
+        # v1.3.1: 단독 '없었' 제거 후에도 실제 불만 구문은 부정으로 잡혀야 함
+        for text in ("행사장에 있는 주차장은 개인이 주차를 할수가 없었어요.", "곶감 파느라 정신이 없어서.."):
+            with self.subTest(text=text):
+                self.assertEqual(an.analyze_sentence(text)["sentiment"], "부정")
+        # 칭찬 관용구·강조 표현·'정신없이'는 부정이 아님 (축제와 무관한 일반 표현)
+        for text in ("이루 말할 수 없었던 감동이었어요.", "상상할 수 없었던 규모였어요.",
+                     "정신이 없을 정도로 볼거리가 많았어요.", "배고픔에 정신없이 먹었지만 맛있었어요."):
+            with self.subTest(text=text):
+                neg = [h for h in an.analyze_sentence(text)["highlights"] if h["polarity"] == "부정"]
+                self.assertEqual(neg, [])
+
     def test_js_utf16_emoji_offsets_exact(self):
         # 4바이트 이모지(🍜 = UTF-16 length 2)가 앞에 있어도 JS slice가 정확히 일치해야 함
         text = "🍜 쌀국수가 맛있고, 🚶‍♂️ 대기줄이 불편했어요!"
@@ -241,6 +252,18 @@ class AnalyticsTests(unittest.TestCase):
         self.assertEqual(ev_res.status_code, 200)
         ev_seasons = {s["season"]: s["total"] for s in ev_res.get_json()["data"]}
         self.assertEqual(ev_seasons["봄"], 2)
+
+    def test_pipeline_scoring_uses_same_rules_as_live_analysis(self):
+        # 새 축제 적재 파이프라인도 화면 실시간 분석과 같은 판정을 내야 함
+        to_en = {"긍정": "positive", "부정": "negative", "중립": "neutral"}
+        for text in ("주차장이 만차라 30분 넘게 오래 기다렸어요.", "곶감이 정말 맛있고 친절했어요.",
+                     "주말 피크 시간에는 주차장이 혼잡할 수 있습니다.", "동선이 복잡 하지 않고 편했어요."):
+            with self.subTest(text=text):
+                live = an.analyze_sentence(text)
+                self.assertEqual(
+                    an.score_sentence_for_pipeline(text),
+                    (to_en[live["sentiment"]], live["sentiment_score"], live["sentiment_level"], live["matched_tokens"]),
+                )
 
 
 if __name__ == "__main__":

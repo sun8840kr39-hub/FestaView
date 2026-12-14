@@ -1,5 +1,5 @@
-// Snapshot of backend/analytics.py KNU-5pt-v1.3 (SENTIMENT_LEXICON, DOUBLE_NEG_RULES, FALSE_NEG_GUIDES); presentation only.
-// Regenerate from backend/analytics.py whenever the lexicon changes.
+// Snapshot of backend/analytics.py KNU-5pt-v1.3.1 (SENTIMENT_LEXICON, DOUBLE_NEG_RULES, FALSE_NEG_GUIDES); presentation only.
+// Regenerate from backend/analytics.py whenever the lexicon changes (same order as analysis/festival_sentiment_lexicon.csv).
 export default [
   {
     "term": "강추",
@@ -368,6 +368,12 @@ export default [
     "rule_type": "기본 감성 사전"
   },
   {
+    "term": "정신이 없",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
     "term": "조기 마감",
     "score": -1,
     "polarity": "약한 부정",
@@ -417,6 +423,30 @@ export default [
   },
   {
     "term": "한참 기다",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "할 수 없었",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "할 수가 없었",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "할수 없었",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "할수가 없었",
     "score": -1,
     "polarity": "약한 부정",
     "rule_type": "기본 감성 사전"
@@ -733,4 +763,4 @@ export default [
     "polarity": "중립(안내/가정 예외)",
     "rule_type": "오분류 방지 예외"
   }
-]
+];

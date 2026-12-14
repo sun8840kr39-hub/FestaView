@@ -15,7 +15,7 @@ from collections import defaultdict
 
 from flask import Blueprint, jsonify, request
 
-LEXICON_VERSION = "KNU-5pt-v1.3"
+LEXICON_VERSION = "KNU-5pt-v1.3.1"
 SENTIMENTS = ("긍정", "부정")
 
 # 축제별 대표 개최 기간 (월-일 기준, 연도별 반복 개최 축제 대조용)
@@ -150,6 +150,8 @@ SENTIMENT_LEXICON = {
     "그늘 없": -1, "그늘이 없": -1, "쉼터 없": -1, "벤치 없": -1,
     "볼거리 없": -1, "볼 게 없": -1, "볼게 없": -1, "특색 없": -1,
     "먹을 곳 없": -1, "주차장 없": -1, "재미없": -1, "재미 없": -1, "안내가 없": -1,
+    # v1.3.1: 단독 '없었' 제거로 빠진 실제 불만 구문 복원 (예: '주차를 할수가 없었어요', '정신이 없어서')
+    "할수가 없었": -1, "할 수가 없었": -1, "할 수 없었": -1, "할수 없었": -1, "정신이 없": -1,
     # 강한 부정 (-2): 안전·혼잡·운영 장애·심각 불만
     "최악": -2, "위험": -2, "사고": -2, "바가지": -2, "짜증": -2, "실망": -2,
     "불친절": -2, "엉망": -2, "부실": -2, "만차": -2, "품절": -2, "혼잡": -2,
@@ -166,6 +168,8 @@ _FREE_NO_PREFIX_RE = re.compile(
     r"(가|이|도|은|는|을|를|\s){0,3}$"
 )
 _BUY_SAGO_PREFIX_RE = re.compile(r"(도|를|을|거|것|많이|잔뜩|하나|둘)\s+$")
+_PRAISE_CANNOT_PREFIX_RE = re.compile(r"(말|상상|표현|형언|비교|감탄|설명|이루\s*다\s*말)$")
+_DEGREE_SUFFIX_RE = re.compile(r"(을|었을)\s*(정도|만큼)")
 
 
 def _to_utf16_offset(text: str, py_index: int) -> int:
@@ -190,11 +194,30 @@ def _is_false_positive(term: str, text: str, start: int, end: int) -> bool:
         # '곶감도 사고', '간식을 사고', '사고싶다' 차단
         if suffix.startswith("싶") or _BUY_SAGO_PREFIX_RE.search(prefix):
             return True
+    elif term in ("할수가 없었", "할 수가 없었", "할 수 없었", "할수 없었"):
+        # '말할 수 없었던 감동', '상상할 수 없었던 규모' 같은 칭찬 관용구 차단
+        if _PRAISE_CANNOT_PREFIX_RE.search(prefix):
+            return True
+    elif term == "정신이 없":
+        # '정신이 없을 정도로 재밌었어요' 같은 강조 표현 차단
+        if _DEGREE_SUFFIX_RE.match(suffix):
+            return True
     elif term in ("없어", "없었", "없다", "없습니다"):
         # '입장료가 없어요', '걱정 없이', '불편 없어' 등 긍정/무료 맥락 차단
         if _FREE_NO_PREFIX_RE.search(prefix[-14:]):
             return True
     return False
+
+
+_PIPELINE_SENTIMENT = {"긍정": "positive", "부정": "negative", "중립": "neutral"}
+
+
+def score_sentence_for_pipeline(text: str):
+    """적재 파이프라인용 판정: analyze_sentence와 같은 규칙으로
+    (positive|negative|neutral, 점수, 등급, 근거 토큰)을 반환한다.
+    새 축제를 적재할 때도 화면의 실시간 분석과 DB 라벨이 같은 사전을 쓰도록 이 함수만 사용한다."""
+    r = analyze_sentence(text)
+    return _PIPELINE_SENTIMENT[r["sentiment"]], r["sentiment_score"], r["sentiment_level"], r["matched_tokens"]
 
 
 def _overlaps(occupied, start: int, end: int) -> bool:

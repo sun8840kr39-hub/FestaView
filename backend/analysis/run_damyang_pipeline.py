@@ -1,10 +1,11 @@
-"""담양 대나무축제 전체 후기(244건) KNU 5단계 감성 사전(90규칙) 분석 + DB 적재 SQL 생성 파이프라인.
+"""담양 대나무축제 전체 후기(244건) KNU 5단계 감성 사전(backend/analytics.py) 분석 + DB 적재 SQL 생성 파이프라인.
 
 상주 3개 축제(run_sangju_merged_pipeline.py)와 완전히 동일한 감성 사전·이중부정·안내예외·PII 마스킹 규칙을 적용하여
 긍정·부정 전체 문장, 4대 운영 항목, DB 기준 12개 세부 태그(tag_id)를 산출한다.
 """
 import json
 import os
+import sys
 import re
 import pandas as pd
 
@@ -79,38 +80,14 @@ PROMO_PATTERNS = [
     "초대합니다", "열릴 예정", "진행될 예정", "관람 포인트를 정리",
 ]
 
-FALSE_NEG_GUIDES = [
-    "놓치면 아쉬", "놓치면 아쉽", "혼잡할 수 있", "불편할 수 있", "복잡할 수 있",
-    "부족할 수 있", "아쉬움을 남길 뻔", "걱정은 덜어", "불편함 없이", "최소화",
-    "만전을 기해", "중요합니다", "검토될 예정", "반영하기로",
-]
+# 감성 사전·이중부정·안내예외는 backend/analytics.py 한 곳에서만 관리한다.
+# (축제마다 사본을 두면 새 축제 적재 시 화면 실시간 분석과 DB 라벨이 어긋난다.)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import analytics as _lexicon  # noqa: E402
 
-# KNU 5단계 감성 사전 (상주 파이프라인과 100% 동일 90규칙)
-SENTIMENT_LEXICON = {
-    "최고": 2, "훌륭": 2, "만족": 2, "재미": 2, "재밌": 2, "행복": 2,
-    "풍성": 2, "알차": 2, "볼거리 많": 2, "잘 되어": 2, "강추": 2, "완벽": 2,
-    "좋았": 1, "좋아": 1, "즐거": 1, "추천": 1, "깨끗": 1, "친절": 1,
-    "쾌적": 1, "편했": 1, "편리": 1, "넓고": 1, "맛있": 1, "예쁘": 1,
-    "아쉽": -1, "아쉬": -1, "부족": -1, "오래": -1, "기다리": -1, "비싸": -1,
-    "별로": -1, "힘들": -1, "없었": -1, "없어": -1, "더워": -1, "추워": -1,
-    "좁아": -1, "협소": -1, "복잡": -1, "미흡": -1, "지연": -1, "어렵": -1,
-    "어려웠": -1, "마감": -1, "없습니다": -1, "없다": -1,
-    "최악": -2, "위험": -2, "사고": -2, "바가지": -2, "짜증": -2, "실망": -2,
-    "불친절": -2, "엉망": -2, "부실": -2, "만차": -2, "품절": -2, "혼잡": -2,
-    "막히": -2, "정체": -2, "불편": -2, "안 좋": -2, "안내 없": -2,
-    "못 앉": -2, "점령": -2, "쓰레기": -2, "아까운": -2, "어이없": -2,
-}
-
-DOUBLE_NEG_LEXICON = {
-    "불편하지 않": ("불편", 2),
-    "아쉽지 않": ("아쉽", 1),
-    "부족하지 않": ("부족", 1),
-    "막히지 않": ("막히", 2),
-    "기다리지 않": ("기다리", 2),
-    "비싸지 않": ("비싸", 1),
-    "비싸진않": ("비싸", 1),
-    "위험하지 않": ("위험", 2),
-}
+FALSE_NEG_GUIDES = list(_lexicon.FALSE_NEG_GUIDES)
+SENTIMENT_LEXICON = dict(_lexicon.SENTIMENT_LEXICON)
+DOUBLE_NEG_LEXICON = {name: (None, score) for name, _pattern, score in _lexicon.DOUBLE_NEG_RULES}
 
 def is_promo(text):
     return any(p in text for p in PROMO_PATTERNS)
@@ -120,31 +97,8 @@ def split_sentences(text):
     return [p.strip() for p in parts if 12 <= len(p.strip()) <= 260]
 
 def score_sentiment(sent):
-    for fg in FALSE_NEG_GUIDES:
-        if fg in sent:
-            return "neutral", 0, "중립(안내예외)", f"{fg}(0:예외)"
-    matched, suppressed, total_score = [], set(), 0
-    for dn, (neg_root, pos_sc) in DOUBLE_NEG_LEXICON.items():
-        if dn in sent:
-            total_score += pos_sc
-            suppressed.add(neg_root)
-            matched.append(f"{dn}(+{pos_sc}:이중부정)")
-    norm_sent = sent.replace("정체성", "")
-    for term, sc in SENTIMENT_LEXICON.items():
-        if term in suppressed:
-            continue
-        if term in norm_sent:
-            total_score += sc
-            matched.append(f"{term}({'+' if sc > 0 else ''}{sc})")
-    if total_score >= 2:
-        return "positive", total_score, "강한 긍정", ", ".join(matched)
-    if total_score == 1:
-        return "positive", total_score, "약한 긍정", ", ".join(matched)
-    if total_score <= -2:
-        return "negative", total_score, "강한 부정", ", ".join(matched)
-    if total_score == -1:
-        return "negative", total_score, "약한 부정", ", ".join(matched)
-    return "neutral", 0, "중립", ", ".join(matched)
+    """문장 감성 판정 → (positive|negative|neutral, 점수, 등급, 근거 토큰). backend/analytics.py와 동일 규칙."""
+    return _lexicon.score_sentence_for_pipeline(sent)
 
 def main():
     df = pd.read_csv(RAW_PATH, dtype=str, encoding="utf-8-sig").fillna("")
@@ -232,7 +186,7 @@ def main():
         "-- ============================================================================",
         "-- 12_update_damyang_full_sentiment.sql",
         "-- 목적: 담양대나무축제(FST_REAL_DY_01)를 기존 부정 전용 148건에서",
-        f"--       KNU 5단계 감성 사전(90규칙) 기반 긍정+부정 전체 {len(out_df)}건 + 12개 세부 태그로 교체",
+        f"--       KNU 5단계 감성 사전({_lexicon.LEXICON_VERSION}) 기반 긍정+부정 전체 {len(out_df)}건 + 12개 세부 태그로 교체",
         "-- ============================================================================",
         "DELETE FROM reviews WHERE festival_id = 'FST_REAL_DY_01';",
         "",

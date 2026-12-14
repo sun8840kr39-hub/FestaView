@@ -1,4 +1,5 @@
 import os
+import sys
 import re
 import json
 import pandas as pd
@@ -122,45 +123,14 @@ PROMO_PATTERNS = [
 ]
 
 # 단순 안내·가정형 오분류 방지 예외 문구 (시윤님 검수 포인트 반영)
-FALSE_NEG_GUIDES = [
-    "놓치면 아쉬", "놓치면 아쉽", "혼잡할 수 있", "불편할 수 있", "복잡할 수 있",
-    "부족할 수 있", "아쉬움을 남길 뻔", "걱정은 덜어", "불편함 없이", "최소화",
-    "만전을 기해", "중요합니다", "검토될 예정", "반영하기로"
-]
+# 감성 사전·이중부정·안내예외는 backend/analytics.py 한 곳에서만 관리한다.
+# (축제마다 사본을 두면 새 축제 적재 시 화면 실시간 분석과 DB 라벨이 어긋난다.)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import analytics as _lexicon  # noqa: E402
 
-# ---------------------------------------------------------
-# 2-1. 축제 도메인 감성 사전 (KNU 5단계 점수 체계: +2 / +1 / 0 / -1 / -2 준용)
-# ---------------------------------------------------------
-SENTIMENT_LEXICON = {
-    # +2: 강한 긍정 (적극 만족·추천·체험 완성도 높음)
-    "최고": 2, "훌륭": 2, "만족": 2, "재미": 2, "재밌": 2, "행복": 2,
-    "풍성": 2, "알차": 2, "볼거리 많": 2, "잘 되어": 2, "강추": 2, "완벽": 2,
-    # +1: 약한 긍정 (호감·편의·긍정 평가)
-    "좋았": 1, "좋아": 1, "즐거": 1, "추천": 1, "깨끗": 1, "친절": 1,
-    "쾌적": 1, "편했": 1, "편리": 1, "넓고": 1, "맛있": 1, "예쁘": 1,
-    # -1: 약한 부정 (불편·아쉬움·대기·가격 부담)
-    "아쉽": -1, "아쉬": -1, "부족": -1, "오래": -1, "기다리": -1, "비싸": -1,
-    "별로": -1, "힘들": -1, "없었": -1, "없어": -1, "더워": -1, "추워": -1,
-    "좁아": -1, "협소": -1, "복잡": -1, "미흡": -1, "지연": -1, "어렵": -1,
-    "어려웠": -1, "마감": -1, "없습니다": -1, "없다": -1,
-    # -2: 강한 부정 (안전·혼잡·운영 장애·심각 불만)
-    "최악": -2, "위험": -2, "사고": -2, "바가지": -2, "짜증": -2, "실망": -2,
-    "불친절": -2, "엉망": -2, "부실": -2, "만차": -2, "품절": -2, "혼잡": -2,
-    "막히": -2, "정체": -2, "불편": -2, "안 좋": -2, "안내 없": -2,
-    "못 앉": -2, "점령": -2, "쓰레기": -2, "아까운": -2, "어이없": -2,
-}
-
-# 이중 부정 반전 규칙 (부정 어근 + '않' 결합 시 긍정 점수로 반전)
-DOUBLE_NEG_LEXICON = {
-    "불편하지 않": ("불편", 2),
-    "아쉽지 않": ("아쉽", 1),
-    "부족하지 않": ("부족", 1),
-    "막히지 않": ("막히", 2),
-    "기다리지 않": ("기다리", 2),
-    "비싸지 않": ("비싸", 1),
-    "비싸진않": ("비싸", 1),
-    "위험하지 않": ("위험", 2),
-}
+FALSE_NEG_GUIDES = list(_lexicon.FALSE_NEG_GUIDES)
+SENTIMENT_LEXICON = dict(_lexicon.SENTIMENT_LEXICON)
+DOUBLE_NEG_LEXICON = {name: (None, score) for name, _pattern, score in _lexicon.DOUBLE_NEG_RULES}
 
 # 감성 사전 CSV 자동 내보내기 (발표·검증용 근거 파일)
 lex_rows = []
@@ -181,43 +151,8 @@ def split_sentences(text):
     return [p.strip() for p in parts if len(p.strip()) >= 8]
 
 def score_sentiment(sent):
-    """문장 토큰 매칭 → 감성 사전 가중치 점수 합산 → 긍정(+)/부정(-)/중립(0) 및 근거 토큰 반환"""
-    # 1) 안내·가정형 홍보/정책 문구는 0점(중립) 처리
-    for fg in FALSE_NEG_GUIDES:
-        if fg in sent:
-            return "neutral", 0, "중립(안내예외)", f"{fg}(0:예외)"
-
-    matched = []
-    suppressed_neg_roots = set()
-    total_score = 0
-
-    # 2) 이중 부정 반전 우선 탐지
-    for dn, (neg_root, pos_sc) in DOUBLE_NEG_LEXICON.items():
-        if dn in sent:
-            total_score += pos_sc
-            suppressed_neg_roots.add(neg_root)
-            matched.append(f"{dn}(+{pos_sc}:이중부정)")
-
-    # 3) 기본 감성 사전(+2/+1/-1/-2) 매칭 및 점수 합산
-    #    동음이의어 오분류 방지: '정체성'은 교통 '정체'와 무관하므로 매칭 전 치환
-    norm_sent = sent.replace("정체성", "")
-    for term, sc in SENTIMENT_LEXICON.items():
-        if term in suppressed_neg_roots:
-            continue
-        if term in norm_sent:
-            total_score += sc
-            sign = f"+{sc}" if sc > 0 else str(sc)
-            matched.append(f"{term}({sign})")
-
-    if total_score >= 2:
-        return "positive", total_score, "강한 긍정", ", ".join(matched)
-    if total_score == 1:
-        return "positive", total_score, "약한 긍정", ", ".join(matched)
-    if total_score <= -2:
-        return "negative", total_score, "강한 부정", ", ".join(matched)
-    if total_score == -1:
-        return "negative", total_score, "약한 부정", ", ".join(matched)
-    return "neutral", 0, "중립", ", ".join(matched)
+    """문장 감성 판정 → (positive|negative|neutral, 점수, 등급, 근거 토큰). backend/analytics.py와 동일 규칙."""
+    return _lexicon.score_sentence_for_pipeline(sent)
 
 raw_total = len(merged)
 clean_df = merged[~merged["content"].apply(is_promo)].copy()
