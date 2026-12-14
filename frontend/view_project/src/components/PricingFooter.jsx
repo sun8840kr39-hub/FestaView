@@ -1,3 +1,4 @@
+import { lockBodyScroll } from '../utils/bodyScrollLock'
 import AppLink from '../utils/AppLink'
 import { useEffect, useRef } from 'react'
 import defaults from '../data/PricingFooterData'
@@ -10,15 +11,14 @@ export default function PricingFooter({ data = defaults, inquiry, onInquiry, onC
     if (!inquiry) return
     const modal = dialog.current
     const previousFocus = document.activeElement
-    const previousOverflow = document.body.style.overflow
+    const unlock = lockBodyScroll()
     const interest = form.current?.elements.namedItem('interest')
     if (interest) interest.value = data.interestOptions.some(option => option.label === inquiry.interest) ? inquiry.interest : data.interestOptions[0]?.label
     if (!modal.open) modal.showModal()
-    document.body.style.overflow = 'hidden'
     return () => {
       if (modal.open) modal.close()
       form.current?.reset()
-      document.body.style.overflow = previousOverflow
+      unlock()
       if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus()
     }
   }, [inquiry, data])

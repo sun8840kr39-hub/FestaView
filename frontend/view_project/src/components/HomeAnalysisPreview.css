@@ -87,6 +87,9 @@
   .fv-home-preview .badge-purple { color: var(--fa-primary); background: var(--fa-primary-soft); }
   .fv-home-preview .badge-neutral { color: var(--fa-secondary); background: var(--fa-track); }
   .fv-home-preview .badge-warning { color: var(--fa-negative); background: var(--fa-warning-bg); }
+  .fv-home-preview .operation-badges { display: inline-flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .fv-home-preview .badge-sample { color: var(--fa-muted); background: #eef0f4; }
+  .fv-home-preview .is-small-sample .rate-number, .fv-home-preview .is-small-sample .rate-fill { opacity: .55; }
 
   /* 제목 영역 */
   .fv-home-preview .section-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 20px; }

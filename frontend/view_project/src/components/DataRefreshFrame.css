@@ -1,0 +1,6 @@
+.fv-data-refresh { position: relative; min-width: 0; }
+.fv-data-refresh .fv-refresh-status { position: absolute; z-index: 9; top: 5px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 20px); padding: 7px 12px; border: 1px solid #e6ddf3; border-radius: 6px; background: #faf7ff; color: #674394; font-size: 11px; line-height: 1.6; text-align: center; box-shadow: 0 2px 7px #25282f0a; }
+.fv-data-refresh .fv-refresh-status button { border: 0; background: transparent; color: #7845c5; text-decoration: underline; cursor: pointer; font: inherit; }
+.fv-data-refresh .fv-refresh-content { min-width: 0; }
+.fv-data-refresh .fv-refresh-content[inert] { pointer-events: none; }
+.fv-first-data-load { min-height: 300px; display: grid; place-items: center; color: #757b87; font-size: 13px; }

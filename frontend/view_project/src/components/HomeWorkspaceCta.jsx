@@ -1,5 +1,4 @@
 import AppLink from '../utils/AppLink'
-import { authUrl } from '../utils/authNavigation'
 import { useId } from 'react'
 import defaults from '../data/homeWorkspaceCtaData'
 import './HomeWorkspaceCta.css'
@@ -19,7 +18,7 @@ export default function HomeWorkspaceCta({ data = defaults }) {
           {data.description && <p className="cta-desc">{data.description}</p>}
         </div>
         <div className="cta-buttons">
-          {data.primaryButtonText && <CtaLink className="button button-primary" href={data.primaryButtonLink?.value || authUrl('login', '/?screen=SCR_04')}>
+          {data.primaryButtonText && <CtaLink className="button button-primary" href={data.primaryButtonLink?.value || '/?screen=SCR_04'}>
             {data.primaryButtonText}
             {data.showArrowIcon && <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>}
           </CtaLink>}
@@ -33,4 +32,3 @@ export default function HomeWorkspaceCta({ data = defaults }) {
     </section>
   </div></div>
 }
-

@@ -1,0 +1,4 @@
+.fv-copy-citation { border: 1px solid var(--line, #e3e5ea); background: #fff; color: var(--muted, #6b7280); font: inherit; font-size: 11px; line-height: 1; padding: 5px 8px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.fv-copy-citation:hover { color: var(--accent, #7845c5); border-color: var(--accent-line, #d8c8f0); }
+.fv-copy-citation:focus-visible { outline: 2px solid var(--accent, #7845c5); outline-offset: 2px; }
+.fv-copy-citation.is-done { color: var(--accent, #7845c5); border-color: var(--accent-line, #d8c8f0); background: var(--accent-soft, #f5f0fc); }

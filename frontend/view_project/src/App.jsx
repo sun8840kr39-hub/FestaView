@@ -1,4 +1,5 @@
 import WorkspacePage from './pages/WorkspacePage'
+import { useWorkspaceAccess } from './services/WorkspaceAccess'
 import { useLocation, useNavigate } from 'react-router'
 import HomeHeader from './components/HomeHeader'
 import AppLink from './utils/AppLink'
@@ -18,6 +19,14 @@ const App = () => {
   const location = useLocation()
   const navigate = useNavigate()
   const { user, status } = useAuth()
+  const { requestWorkspace } = useWorkspaceAccess()
+  const screen = new URLSearchParams(location.search).get('screen')
+  const isWorkspace = ['SCR_04', 'SCR_05'].includes(screen)
+  useEffect(() => {
+    if (isWorkspace && status !== 'checking' && !user && !location.pathname.startsWith('/auth/')) {
+      requestWorkspace(location.pathname + location.search + location.hash, { direct: true })
+    }
+  }, [isWorkspace, status, user, location.pathname, location.search, location.hash, requestWorkspace])
   useEffect(() => { initializeAuth() }, [])
   const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 760px)').matches)
   const [openRequest, setOpenRequest] = useState(null)
@@ -36,10 +45,8 @@ return () => window.removeEventListener('keydown', handleKey)
 
   if (location.pathname === '/auth/login') return <AuthPage key="login" />
   if (location.pathname === '/auth/signup') return <AuthPage key="signup" mode="signup" />
-  const screen = new URLSearchParams(location.search).get('screen')
-  const isWorkspace = ['SCR_04', 'SCR_05'].includes(screen)
   if (isWorkspace && status === 'checking') return <p role="status">로그인 정보를 확인하는 중입니다.</p>
-  if (isWorkspace && !user) return <AuthPage />
+  if (isWorkspace && !user) return <><HomeHeader /><HomePage /></>
   if (screen !== 'SCR_02' && !isWorkspace) {
     return <><HomeHeader />{screen === 'SCR_08' ? <PricingPage /> : <HomePage />}</>
   }
@@ -59,5 +66,3 @@ return () => window.removeEventListener('keydown', handleKey)
 }
 
 export default App
-
-

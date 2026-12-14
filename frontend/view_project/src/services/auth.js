@@ -35,3 +35,12 @@ export async function authenticate(mode, values) {
 export function useAuth() { return useSyncExternalStore(listener => { listeners.add(listener); return () => listeners.delete(listener) }, () => state) }
 
 export function getAuthToken() { return readToken() }
+
+export async function acceptSocialToken(token) {
+  const verified = await authRequest('me', { token })
+  if (!verified.user?.user_id) throw new Error('로그인 정보를 확인할 수 없습니다.')
+  try { sessionStorage.setItem(KEY, token) } catch { throw new Error('로그인 상태를 저장할 수 없습니다.') }
+  pending = Promise.resolve(verified)
+  emit({ user: verified.user, status: 'authenticated' })
+  return verified.user
+}

@@ -292,6 +292,18 @@ def festival_summary(festival_id):
         )
         rows = cur.fetchall()
         analysis, cat_scores = _summary_analysis(cur, festival_id)
+        cur.execute(
+            """SELECT r.category_id, c.category_name, r.tag_id, t.tag_name,
+                      COUNT(*) AS negative
+               FROM reviews r JOIN categories c ON c.category_id = r.category_id
+               LEFT JOIN tags t ON t.tag_id = r.tag_id
+               WHERE r.festival_id = %s AND r.sentiment = '부정'
+               GROUP BY r.category_id, c.category_name, r.tag_id, t.tag_name
+               ORDER BY negative DESC, r.category_id, r.tag_id""", (festival_id,))
+        issues = [dict(row, negative=int(row['negative'])) for row in cur.fetchall()]
+        cur.execute("SELECT source, COUNT(*) AS total FROM reviews WHERE festival_id = %s GROUP BY source ORDER BY source", (festival_id,))
+        sources = [dict(row, total=int(row['total'])) for row in cur.fetchall()]
+
 
     categories = []
     for row in rows:
@@ -315,6 +327,9 @@ def festival_summary(festival_id):
         "overall": {"total": total, "positive": pos, "negative": neg,
                     "positive_pct": _pct(pos, total), "negative_pct": _pct(neg, total)},
         "categories": categories,
+        "issues": issues,
+        "sources": sources,
+        "issue_scope": "all_registered_sentences",
         "analysis": analysis,  # ④ 분석 이력·중립 제외 건수 메타
     })
 
@@ -403,6 +418,12 @@ def festival_reviews(festival_id):
     if source:
         where.append("r.source = %s")
         params.append(source)
+    tag_id = request.args.get('tag_id')
+    if tag_id == 'none':
+        where.append('r.tag_id IS NULL')
+    elif tag_id:
+        where.append('r.tag_id = %s')
+        params.append(tag_id)
     where_sql = " AND ".join(where)
 
     with get_cursor() as cur:
@@ -1542,6 +1563,9 @@ register_oauth(app, get_cursor, _next_id, _public_user, _issue_token, TOKEN_MAX_
 
 from analytics import register_analytics
 register_analytics(app, get_cursor, _optional_auth_user_id, GUEST_REVIEW_LIMIT)
+
+from timing_global import register_global_timing
+register_global_timing(app, get_cursor, _optional_auth_user_id)
 
 
 if __name__ == "__main__":
