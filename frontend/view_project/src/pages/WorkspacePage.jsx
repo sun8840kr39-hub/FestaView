@@ -439,7 +439,7 @@ export default function WorkspacePage() {
       className="btn"
       onClick={() => setCreating(false)}
     >
-      작성 창 닫기
+      작성창 닫기
     </button>
   </div>
 
