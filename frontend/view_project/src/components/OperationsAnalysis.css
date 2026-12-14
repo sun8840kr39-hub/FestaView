@@ -90,6 +90,9 @@
 .fv-operations .bar-negative { height: 100%; background: var(--neg-fill); }
 .fv-operations .bar-positive { height: 100%; background: var(--pos-fill); }
 .fv-operations .chart-percent { font-size: var(--fs-body); text-align: right; font-variant-numeric: tabular-nums; }
+.fv-operations .chart-percent .sample-flag { color: var(--muted, #6b7280); }
+.fv-operations .chart-row.is-small-sample .bar-track { opacity: .45; }
+.fv-operations .chart-row.is-small-sample .chart-percent { color: var(--muted, #6b7280); }
 .fv-operations .chart-tooltip { position: absolute; left: 85px; bottom: calc(100% + 4px); z-index: 5; display: none; pointer-events: none; background: var(--tip-bg); color: var(--tip-ink); padding: 9px 12px; border-radius: 5px; font-size: calc(var(--fs-cap) + 1px); white-space: nowrap; line-height: 1.8; }
 .fv-operations .chart-tooltip:after { content: ""; position: absolute; left: 18px; bottom: -4px; border-top: 5px solid var(--tip-bg); border-left: 5px solid transparent; border-right: 5px solid transparent; }
 .fv-operations .chart-row:hover .chart-tooltip, .fv-operations .chart-row:focus-visible .chart-tooltip { display: block; }

@@ -6,6 +6,7 @@ import { useEffect, useId, useState } from 'react'
 import defaults from '../data/homePreviewData'
 import icons from '../data/homePreviewIcons'
 import { getApi } from '../services/api'
+import { isSmallSample, SMALL_SAMPLE_LABEL, smallSampleTitle } from '../utils/sampleSize'
 import { enrichReviewHighlights, evidenceRank, needsLabelCheck } from '../services/reviewHighlights'
 import './HomeAnalysisPreview.css'
 
@@ -77,8 +78,8 @@ export default function HomeAnalysisPreview({ data = defaults }) {
           <div className="metric"><p className="metric-label">공식 문서 등록 수</p><div className="metric-bottom"><strong className="metric-value">{number(displayFestival?.official_doc_count || 0)}<span className="unit">건</span></strong></div></div>
           <div className="metric metric-negative"><p className="metric-label">전체 부정 문장 비율</p><div className="metric-bottom"><strong className="metric-value">{number(result.overall.negative_pct,1)}<span className="unit">%</span></strong><span className="metric-caption">전체 {number(result.overall.total)}문장 중 {number(result.overall.negative)}문장</span></div></div>
         </div>
-        <div className="operation-grid">{[...result.categories].sort((a,b) => b.negative_pct-a.negative_pct).map(item => <article className="operation-card" key={item.category_id}>
-          <div className="operation-top"><div className="operation-title"><Icon name={categoryIcons[item.category_id]} /><h3>{item.category_name}</h3></div>{['CAT_WAIT','CAT_PARKING'].includes(item.category_id) && <span className="badge badge-warning">안전·혼잡</span>}</div>
+        <div className="operation-grid">{[...result.categories].sort((a,b) => b.negative_pct-a.negative_pct).map(item => <article className={`operation-card${isSmallSample(item.total) ? ' is-small-sample' : ''}`} key={item.category_id}>
+          <div className="operation-top"><div className="operation-title"><Icon name={categoryIcons[item.category_id]} /><h3>{item.category_name}</h3></div><span className="operation-badges">{isSmallSample(item.total) && <span className="badge badge-sample" title={smallSampleTitle(item.total)}>{SMALL_SAMPLE_LABEL}</span>}{['CAT_WAIT','CAT_PARKING'].includes(item.category_id) && <span className="badge badge-warning">안전·혼잡</span>}</span></div>
           <div className="operation-rate"><strong className="rate-number">{number(item.negative_pct,1)}<small>%</small></strong><span className="rate-label">부정 문장 비율</span></div>
           <div className="rate-track" title={`전체 ${item.total}문장 중 부정 ${item.negative}문장 (${item.negative_pct}%)`}><div className="rate-fill" style={{width:`${item.negative_pct}%`}} /></div>
           <p className="operation-count">부정 {number(item.negative)}문장 · 전체 {number(item.total)}문장</p>

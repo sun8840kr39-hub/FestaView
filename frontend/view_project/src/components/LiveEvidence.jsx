@@ -7,6 +7,7 @@ import { authUrl } from '../utils/authNavigation'
 import WorkspaceInvitation from './WorkspaceInvitation'
 import { useNavigate } from 'react-router'
 import ReviewHighlight from './ReviewHighlight'
+import CopyCitation from './CopyCitation'
 import { evidenceRank, needsLabelCheck } from '../services/reviewHighlights'
 
 export default function LiveEvidence({ reviews, initial, festival_id, onClose, loading = false, error = '', onRetry }) {
@@ -50,7 +51,7 @@ export default function LiveEvidence({ reviews, initial, festival_id, onClose, l
       <label>수집 채널<select value={source} onChange={e => {setSource(e.target.value);setReviewPage(1)}}>{['전체',...new Set(reviews.map(row => row.source))].map(value => <option key={value}>{value}</option>)}</select></label>
     </div>{!loading && !error && <p aria-live="polite">전체 {filtered.length}문장 중 {shown.length}문장 표시</p>}
     {(!user || isFreePlan(user)) && filtered.length>10 && <div className="review-access-inline"><button type="button" onClick={()=>setInvitation(true)}>{user?'이용 범위 알아보기 →':'후기 근거 더 보기 →'}</button></div>}
-    {shown.map(row => <article className="scr02-panel-review" key={row.review_id}><header><span>{row.source} · {row.review_id}</span><span className="scr02-risk" title={needsLabelCheck(row) ? '저장된 분류는 부정이지만 문맥 분석에서는 부정 표현이 확인되지 않았습니다.' : undefined}>{needsLabelCheck(row) ? '분류 확인 필요' : row.sentiment}</span></header><blockquote><ReviewHighlight highlights={row.highlights} text={row.content} /></blockquote><footer>{row.created_at || '작성일 미상'} · {row.category_name} / {row.tag_name || '태그 미분류'}</footer></article>)}
+    {shown.map(row => <article className="scr02-panel-review" key={row.review_id}><header><span>{row.source} · {row.review_id}</span><span className="scr02-risk" title={needsLabelCheck(row) ? '저장된 분류는 부정이지만 문맥 분석에서는 부정 표현이 확인되지 않았습니다.' : undefined}>{needsLabelCheck(row) ? '분류 확인 필요' : row.sentiment}</span></header><blockquote><ReviewHighlight highlights={row.highlights} text={row.content} /></blockquote><footer>{row.created_at || '작성일 미상'} · {row.category_name} / {row.tag_name || '태그 미분류'} <CopyCitation review={row} /></footer></article>)}
     {!loading && !error && !filtered.length && <p>조건에 맞는 후기가 없습니다.</p>}
     {user && pageCount > 1 && <nav className="evidence-pages" aria-label="후기 근거 페이지"><button disabled={activePage===1} onClick={()=>setReviewPage(activePage-1)}>이전</button><span>{activePage} / {pageCount}</span><button disabled={activePage===pageCount} onClick={()=>setReviewPage(activePage+1)}>다음</button></nav>}
 

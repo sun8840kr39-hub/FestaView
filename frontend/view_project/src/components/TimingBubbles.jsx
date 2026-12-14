@@ -5,6 +5,7 @@ import ContextTaskList from './ContextTaskList'
 import { useState } from 'react'
 import { getApi } from '../services/api'
 import { bubbleDiameter } from '../utils/timingBubbles'
+import { isSmallSample, SMALL_SAMPLE_LABEL, SMALL_SAMPLE_THRESHOLD } from '../utils/sampleSize'
 import './TimingBubbles.css'
 
 const groups=[['weather','날씨'],['time_of_day','시간대'],['day_type','요일·연휴']]
@@ -32,7 +33,7 @@ export default function TimingBubbles() {
       <label>작성 연도<select value={year} onChange={e=>setYear(e.target.value)}><option value="">전체 연도 합산</option>{years.map(value=><option key={value} value={value}>{value}년</option>)}</select></label>
     </div>
     {tab==='environment'&&<div className="timing-subtabs" role="group" aria-label="환경 종류">{groups.map(([key,label])=><button key={key} aria-pressed={group===key} onClick={()=>setGroup(key)}>{label}</button>)}</div>}
-    <div className="timing-caption"><span>{suffix} · 전체 실제 축제 · 전체 채널</span><span>원 면적 = 문장 수 · 높이 = 부정 비율</span></div>
+    <div className="timing-caption"><span>{suffix} · 전체 실제 축제 · 전체 채널</span><span>원 면적 = 문장 수 · 높이 = 부정 비율 · {SMALL_SAMPLE_THRESHOLD}문장 미만은 흐리게</span></div>
     {error && !result?<p role="alert">{error} <button onClick={()=>query.reload()}>다시 시도</button></p>:!result?<p className="timing-empty" role="status">시기·환경 분석을 불러오는 중입니다.</p>:<DataRefreshFrame pending={query.pending} error={error} onRetry={query.reload}>
       <div className="timing-scroll"><div className={`timing-canvas ${tab==='time'?'is-monthly':''}`}>
         <span className="timing-y-label">부정 비율 (%)</span>
@@ -42,9 +43,9 @@ export default function TimingBubbles() {
           {points.map((row,index)=>{
             const x=(index+.5)/points.length*100,y=14+72*(1-row.negative_pct/100)
             return <div key={row.label}>
-              {row.total>0?<button className="timing-point" style={{left:`${x}%`,top:`${y}%`}} aria-label={`${row.label}, ${row.total}문장, 부정 ${row.negative_pct.toFixed(1)}퍼센트. 후기 근거 보기`} onClick={()=>open(row)}>
-                <span className={`timing-bubble${row.negative_pct>50?' is-negative':''}`} style={{width:bubbleDiameter(row.total,maximum),height:bubbleDiameter(row.total,maximum)}}/>
-                <span className="timing-tooltip" aria-hidden="true" style={{...(row.negative_pct>65?{top:42,bottom:'auto'}:{}),...(index===0?{left:0,transform:'none'}:index===points.length-1?{left:'auto',right:0,transform:'none'}:{})}}><strong>{row.label}</strong><span>전체 {row.total.toLocaleString()}문장 · 부정 {row.negative}문장</span><span>부정 비율 {row.negative_pct.toFixed(1)}% · {row.festival_count}개 축제</span></span>
+              {row.total>0?<button className="timing-point" style={{left:`${x}%`,top:`${y}%`}} aria-label={`${row.label}, ${row.total}문장, 부정 ${row.negative_pct.toFixed(1)}퍼센트${isSmallSample(row.total) ? `, ${SMALL_SAMPLE_LABEL}` : ''}. 후기 근거 보기`} onClick={()=>open(row)}>
+                <span className={`timing-bubble${row.negative_pct>50?' is-negative':''}${isSmallSample(row.total)?' is-small-sample':''}`} style={{width:bubbleDiameter(row.total,maximum),height:bubbleDiameter(row.total,maximum)}}/>
+                <span className="timing-tooltip" aria-hidden="true" style={{...(row.negative_pct>65?{top:42,bottom:'auto'}:{}),...(index===0?{left:0,transform:'none'}:index===points.length-1?{left:'auto',right:0,transform:'none'}:{})}}><strong>{row.label}</strong><span>전체 {row.total.toLocaleString()}문장 · 부정 {row.negative}문장{isSmallSample(row.total) ? ` · ${SMALL_SAMPLE_LABEL}` : ''}</span><span>부정 비율 {row.negative_pct.toFixed(1)}% · {row.festival_count}개 축제</span></span>
               </button>:<span className="timing-no-data" style={{left:`${x}%`}}>자료 없음</span>}
               <span className="timing-x-tick" style={{left:`${x}%`}}>{row.label}</span>
             </div>
@@ -52,7 +53,7 @@ export default function TimingBubbles() {
         </div><span className="timing-x-label">{tab==='time'?'후기 작성 월':'후기에서 언급된 조건'}</span>
       </div></div>
       {!points.some(row=>row.total)&&<p className="timing-empty">선택한 조건에 해당하는 분석 문장이 없습니다.</p>}
-      <div className="timing-accessible-list" aria-label="분포 수치 목록">{points.filter(row=>row.total).map(row=><button key={row.label} onClick={()=>open(row)}><strong>{row.label}</strong><span>{row.total}문장 · 부정 {row.negative_pct.toFixed(1)}%</span></button>)}</div>
+      <div className="timing-accessible-list" aria-label="분포 수치 목록">{points.filter(row=>row.total).map(row=><button key={row.label} className={isSmallSample(row.total)?'is-small-sample':undefined} onClick={()=>open(row)}><strong>{row.label}</strong><span>{row.total}문장 · 부정 {row.negative_pct.toFixed(1)}%{isSmallSample(row.total) ? ` · ${SMALL_SAMPLE_LABEL}` : ''}</span></button>)}</div>
     </DataRefreshFrame>}
     <ContextTaskList />
     {selected&&<GlobalTimingEvidence selection={selected} onClose={()=>setSelected(null)}/>}

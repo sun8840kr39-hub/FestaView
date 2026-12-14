@@ -21,6 +21,9 @@
 .account-avatar { display: grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%; background: #eef0f4; color: #646a76; font-size: 12px; }
 .sidebar-account strong { display: block; font-size: 12px; font-weight: 500; }
 .sidebar-account small { display: block; margin-top: 3px; color: #8a909b; font-size: 10px; }
+.sidebar-account-guest { width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 8px; }
+.sidebar-account-guest:hover strong { color: var(--accent, #7845c5); }
+.sidebar-account-guest:focus-visible { outline: 2px solid var(--accent, #7845c5); outline-offset: 2px; }
 .is-collapsed .sidebar-label { max-width: 0; opacity: 0; visibility: hidden; pointer-events: none; }
 .is-collapsed .sidebar-brand { padding: 0; justify-content: center; }
 .is-collapsed .sidebar-scroll { padding-left: 8px; padding-right: 8px; }

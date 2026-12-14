@@ -4,7 +4,9 @@ import WorkspaceInvitation from './WorkspaceInvitation'
 import { useNavigate } from 'react-router'
 import { authUrl } from '../utils/authNavigation'
 import ReviewHighlight from './ReviewHighlight'
+import CopyCitation from './CopyCitation'
 import { evidenceRank, needsLabelCheck } from '../services/reviewHighlights'
+import { isSmallSample, SMALL_SAMPLE_LABEL, SMALL_SAMPLE_THRESHOLD, smallSampleTitle } from '../utils/sampleSize'
 import { BASKET_EVENT } from '../services/analysisBasket'
 import AppLink from '../utils/AppLink'
 import { useAuth } from '../services/auth'
@@ -156,14 +158,14 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
                   <div className="subheading"><h3>{p.chartTitle}</h3><div className="legend"><span><i />부정</span><span><i className="positive" />긍정</span></div></div>
                   <div className="chart-axis" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div>
                   <div className="chart-rows">
-                    {[...p.topics].sort((a, b) => b.negativeRatio - a.negativeRatio).map(item => <button type="button" key={item.name} className={`chart-row${current?.topicName === item.name ? ' selected' : ''}`} aria-pressed={current?.topicName === item.name} aria-label={`${item.name} 언급 ${item.mentionCount}건 중 부정 ${item.negativeCount}건 · ${item.negativeRatio}%`} onClick={() => selectTopic(item.name)}>
+                    {[...p.topics].sort((a, b) => b.negativeRatio - a.negativeRatio).map(item => <button type="button" key={item.name} className={`chart-row${current?.topicName === item.name ? ' selected' : ''}${isSmallSample(item.mentionCount) ? ' is-small-sample' : ''}`} aria-pressed={current?.topicName === item.name} aria-label={`${item.name} 언급 ${item.mentionCount}건 중 부정 ${item.negativeCount}건 · ${item.negativeRatio}%${isSmallSample(item.mentionCount) ? ` · ${SMALL_SAMPLE_LABEL}` : ''}`} onClick={() => selectTopic(item.name)}>
                       <span className="chart-name">{item.name}{['대기 줄', '주차'].includes(item.name) && <span className="scr02-risk">안전·혼잡 주의</span>}</span>
                       <span className="bar-track" aria-hidden="true"><span className="bar-negative" style={{ width: `${item.negativeRatio}%` }} /><span className="bar-positive" style={{ width: `${100 - item.negativeRatio}%` }} /></span>
-                      <span className="chart-percent">{item.negativeRatio}%<small>{item.negativeCount}/{item.mentionCount}건</small></span>
+                      <span className="chart-percent">{item.negativeRatio}%<small>{item.negativeCount}/{item.mentionCount}건</small>{isSmallSample(item.mentionCount) && <small className="sample-flag" title={smallSampleTitle(item.mentionCount)}>{SMALL_SAMPLE_LABEL}</small>}</span>
                       <span className="chart-tooltip" aria-hidden="true">{item.name} 언급 {item.mentionCount}건 중 부정 {item.negativeCount}건 · {item.negativeRatio}%<br />전체 채널 기준 · 비율 반올림 표시</span>
                     </button>)}
                   </div>
-                  <p className="chart-note">{p.chartNote}</p>
+                  <p className="chart-note">{p.chartNote}{p.topics.some(item => isSmallSample(item.mentionCount)) && ` · ${SMALL_SAMPLE_THRESHOLD}문장 미만 항목은 흐리게 표시합니다.`}</p>
                 </section>
                 <section className="problem-section" aria-label={p.issueTitle}>
                   <div className="problem-heading"><h3>{p.issueTitle} <span>{matching.length}</span></h3><span className="small-note">{p.issueSortNote}</span></div>
@@ -183,7 +185,7 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
                 <div className="review-list" aria-live="polite"><div className="review-group">{pageReviews.map(review => <article className="review" key={review.rank}>
                   <div className="review-meta"><div className="source">{review.source}<span className="source-id">{review.sourceId}</span></div>{needsLabelCheck(review) ? <span className="sentiment sentiment-check" title="저장된 분류는 부정이지만 문맥 분석에서는 부정 표현이 확인되지 않았습니다.">분류 확인 필요</span> : <span className="sentiment">{p.negativeBadgeLabel}</span>}</div>
                   <blockquote><ReviewHighlight highlights={review.highlights} text={review.content ?? `${review.textBefore || ''}${review.highlight || ''}${review.textAfter || ''}`} /></blockquote>
-                  <div className="review-footer"><span>{review.date}</span>{originalUrl(review.link) && <AppLink className="review-original" href={originalUrl(review.link)} target="_blank" rel="noopener noreferrer">{p.originalLabel}{icon('external')}</AppLink>}</div>
+                  <div className="review-footer"><span>{review.date}</span><CopyCitation review={review} />{originalUrl(review.link) && <AppLink className="review-original" href={originalUrl(review.link)} target="_blank" rel="noopener noreferrer">{p.originalLabel}{icon('external')}</AppLink>}</div>
                 </article>)}</div>{!reviews.length && <p className="scr02-note">선택한 채널의 후기가 없습니다. 다른 채널을 선택해 주세요.</p>}</div>
                 {(!user || isFreePlan(user)) && reviews.length >= 10 && reviewPage === reviewPageCount && <div className="representative-more"><button type="button" onClick={()=>setReviewInvitation(true)}>{user?'이용 범위 알아보기':'후기 더보기'} <span aria-hidden="true">→</span></button></div>}
                 {reviewPageCount > 1 && <nav className="review-pagination" aria-label="방문 후기 페이지">

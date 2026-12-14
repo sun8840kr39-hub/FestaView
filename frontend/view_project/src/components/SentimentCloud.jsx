@@ -5,6 +5,7 @@ import CollageWords from './CollageWords'
 import { useEffect, useRef, useState } from 'react'
 import { getAuthToken, useAuth } from '../services/auth'
 import ReviewHighlight from './ReviewHighlight'
+import CopyCitation from './CopyCitation'
 import WorkspaceInvitation from './WorkspaceInvitation'
 import { useNavigate } from 'react-router'
 import { authUrl } from '../utils/authNavigation'
@@ -40,7 +41,7 @@ function TermEvidence({festivalId,item,filters,onClose}) {
     {error && !result?<p role="alert">{error}<button onClick={()=>query.reload()}>다시 시도</button></p>:!result?<p role="status">후기 근거를 불러오는 중입니다.</p>:<DataRefreshFrame pending={query.pending} error={error} onRetry={query.reload}>
       <p aria-live="polite">전체 {result.total}문장 중 {result.data.length}문장 표시</p>
       {((!user&&result.guest_limited)||(isFreePlan(user)&&result.total>10))&&<div className="review-access-inline"><button type="button" onClick={()=>setInvitation(true)}>{user?'이용 범위 알아보기 →':'후기 더보기 →'}</button></div>}
-      {result.data.map(row=><article className="scr02-panel-review" key={row.review_id}><header><span>{row.source} · {row.review_id}</span><span className="scr02-risk">{row.sentiment}</span></header><blockquote><ReviewHighlight text={row.content} highlights={row.highlights}/></blockquote><footer>{row.created_at || '작성일 미상'} · {row.category_name} / {row.tag_name || '태그 미분류'}</footer></article>)}
+      {result.data.map(row=><article className="scr02-panel-review" key={row.review_id}><header><span>{row.source} · {row.review_id}</span><span className="scr02-risk">{row.sentiment}</span></header><blockquote><ReviewHighlight text={row.content} highlights={row.highlights}/></blockquote><footer>{row.created_at || '작성일 미상'} · {row.category_name} / {row.tag_name || '태그 미분류'} <CopyCitation review={row} festivalName={result.festival?.name} /></footer></article>)}
       {!result.total&&<p>연결된 후기가 없습니다.</p>}
       {result.authenticated&&result.total>10&&<nav className="evidence-pages" aria-label="표현 후기 페이지"><button disabled={!page} onClick={()=>setPage(page-1)}>이전</button><span>{page+1} / {Math.ceil(result.total/10)}</span><button disabled={(page+1)*10>=result.total} onClick={()=>setPage(page+1)}>다음</button></nav>}
 
