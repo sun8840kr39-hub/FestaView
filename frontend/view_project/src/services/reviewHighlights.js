@@ -14,6 +14,7 @@ export async function enrichReviewHighlights(reviews, signal) {
       batch.forEach((row,i)=>results.set(row.review_id,{
         highlights:Array.isArray(body.data[i].highlights)?body.data[i].highlights:[],
         highlight_analysis_version:body.lexicon_version,
+        analysis_score:Number.isFinite(body.data[i].sentiment_score)?body.data[i].sentiment_score:null,
       }))
     }
   } catch(error) {
@@ -21,4 +22,15 @@ export async function enrichReviewHighlights(reviews, signal) {
     // Reading evidence remains available when the optional endpoint is offline.
   }
   return reviews.map(row=>({...row,...results.get(row.review_id)}))
+}
+
+// 저장된 '부정' 라벨과 문맥 분석 결과가 어긋나는 문장인지. 분석 결과가 없으면 판단하지 않는다.
+export function needsLabelCheck(row) {
+  return row?.sentiment==='부정' && Number.isFinite(row?.analysis_score) && row.analysis_score>=0
+}
+
+// 근거 정렬: 문맥 분석으로도 부정인 문장을 먼저(더 강한 부정 우선), 라벨 확인이 필요한 문장은 뒤로.
+export function evidenceRank(row) {
+  if(needsLabelCheck(row)) return 1
+  return Number.isFinite(row?.analysis_score) ? Math.min(row.analysis_score,0)-1 : 0
 }

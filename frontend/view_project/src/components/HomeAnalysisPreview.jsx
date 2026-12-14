@@ -6,6 +6,7 @@ import { useEffect, useId, useState } from 'react'
 import defaults from '../data/homePreviewData'
 import icons from '../data/homePreviewIcons'
 import { getApi } from '../services/api'
+import { enrichReviewHighlights, evidenceRank, needsLabelCheck } from '../services/reviewHighlights'
 import './HomeAnalysisPreview.css'
 
 const number = (value, digits = 0) => Number(value).toLocaleString('ko-KR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
@@ -31,11 +32,25 @@ export default function HomeAnalysisPreview({ data = defaults }) {
     return () => controller.abort()
   }, [retry])
   const query=useRetainedQuery(festival_id ? JSON.stringify([festival_id,retry]) : null, async signal=>{
-    const [summary,peek]=await Promise.all([
-      getApi(`/festivals/${encodeURIComponent(festival_id)}/summary`,signal),
-      getApi(`/festivals/${encodeURIComponent(festival_id)}/reviews?sentiment=${encodeURIComponent('부정')}&limit=1`,signal).catch(e=>{if(e.name==='AbortError')throw e;return {data:[]}}),
+    const base=`/festivals/${encodeURIComponent(festival_id)}`
+    const optional=promise=>promise.catch(e=>{if(e.name==='AbortError')throw e;return null})
+    const [summary,terms]=await Promise.all([
+      getApi(`${base}/summary`,signal),
+      optional(getApi(`${base}/terms?sentiment=${encodeURIComponent('부정')}&limit=1`,signal)),
     ])
-    return {summary,review:peek.data[0]||null,festival:festivals.find(item=>item.festival_id===festival_id)}
+    // 대표 인용: 가장 많이 나온 부정 표현이 실제로 들어간 부정 후기 중 가장 뚜렷한 문장
+    const top=terms?.data?.[0]
+    let pool=[]
+    if(top){
+      const found=await optional(getApi(`${base}/terms/reviews?${new URLSearchParams({term:top.term,polarity:'부정',sentiment:'부정',limit:'10'})}`,signal))
+      pool=(found?.data||[]).map(row=>({...row,analysis_score:row.sentiment_score}))
+    }
+    if(!pool.length){
+      const peek=await optional(getApi(`${base}/reviews?sentiment=${encodeURIComponent('부정')}&limit=10`,signal))
+      pool=(await enrichReviewHighlights(peek?.data||[],signal)).filter(row=>!needsLabelCheck(row))
+    }
+    const review=pool.map((row,order)=>({row,order})).sort((a,b)=>evidenceRank(a.row)-evidenceRank(b.row)||a.order-b.order)[0]?.row||null
+    return {summary,review,festival:festivals.find(item=>item.festival_id===festival_id)}
   })
   const result=query.data?.summary || null, review=query.data?.review || null
   const loading=listLoading || query.pending, error=listError || query.error

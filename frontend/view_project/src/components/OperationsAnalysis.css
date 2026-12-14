@@ -140,6 +140,7 @@
 .fv-operations .source { font-size: var(--fs-cap); color: var(--sub); display: flex; align-items: center; gap: 7px; }
 .fv-operations .source-id { color: var(--muted); font-size: var(--fs-cap); }
 .fv-operations .sentiment { font-size: var(--fs-cap); color: var(--neg); background: var(--neg-soft); padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
+.fv-operations .sentiment-check { color: var(--muted, #6b7280); background: var(--surface-2, #f1f3f5); }
 .fv-operations .review blockquote { font-size: var(--fs-body); color: var(--sub); line-height: 1.85; margin: 9px 0 8px; word-break: keep-all; }
 .fv-operations mark { background: var(--mark-bg); color: var(--mark-ink); padding: 1px 1px; border-radius: 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .fv-operations .review-footer { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: var(--fs-cap); }

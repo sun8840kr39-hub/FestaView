@@ -4,6 +4,7 @@ import WorkspaceInvitation from './WorkspaceInvitation'
 import { useNavigate } from 'react-router'
 import { authUrl } from '../utils/authNavigation'
 import ReviewHighlight from './ReviewHighlight'
+import { evidenceRank, needsLabelCheck } from '../services/reviewHighlights'
 import { BASKET_EVENT } from '../services/analysisBasket'
 import AppLink from '../utils/AppLink'
 import { useAuth } from '../services/auth'
@@ -57,7 +58,7 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
   const currentKey = current ? keyOf(current) : null
   const currentTopic = p.topics.find(item => item.name === current?.topicName)
   const isSaved = currentKey !== null && saved.includes(currentKey)
-  const reviews = [...(current?.reviews || [])].filter(review => channel === '전체' || review.source === channel).map((review, rank) => ({ ...review, rank })).sort((a, b) => sort === 'recent' ? String(b.date).localeCompare(String(a.date)) : a.rank - b.rank).slice(0, user ? undefined : 10)
+  const reviews = [...(current?.reviews || [])].filter(review => channel === '전체' || review.source === channel).map((review, rank) => ({ ...review, rank })).sort((a, b) => sort === 'recent' ? String(b.date).localeCompare(String(a.date)) : evidenceRank(a) - evidenceRank(b) || a.rank - b.rank).slice(0, user ? undefined : 10)
   const reviewPageSize = 3
   const reviewContext = JSON.stringify([currentKey, channel, sort])
   const reviewPageCount = Math.ceil(reviews.length / reviewPageSize)
@@ -180,7 +181,7 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
                 <div className="evidence-heading"><div className="evidence-title-row"><h3>{p.evidenceTitle}</h3><span className="evidence-label">{icon('quote')}{p.evidenceBadge}</span></div><div className="selected-problem"><span className="category-label">{current?.topicName || ''}</span><strong>{current?.name || ''}</strong></div><p className="evidence-description">{current && format(p.evidenceDescriptionFormat, { topic: current.topicName, mentions: currentTopic?.mentionCount ?? '', negative: current.negativeCount })}</p></div>
                 <div className="evidence-toolbar"><p>{p.reviewCountLabel} <strong>{reviews.length}문장</strong>{reviews.length > 0 && <span> · {reviewPage}/{reviewPageCount} 페이지</span>}</p><select className="sort-select" aria-label="후기 정렬" value={sort} onChange={event => setSort(event.target.value)}><option value="relevance">{p.sortRelevanceLabel}</option><option value="recent">{p.sortRecentLabel}</option></select></div>
                 <div className="review-list" aria-live="polite"><div className="review-group">{pageReviews.map(review => <article className="review" key={review.rank}>
-                  <div className="review-meta"><div className="source">{review.source}<span className="source-id">{review.sourceId}</span></div><span className="sentiment">{p.negativeBadgeLabel}</span></div>
+                  <div className="review-meta"><div className="source">{review.source}<span className="source-id">{review.sourceId}</span></div>{needsLabelCheck(review) ? <span className="sentiment sentiment-check" title="저장된 분류는 부정이지만 문맥 분석에서는 부정 표현이 확인되지 않았습니다.">분류 확인 필요</span> : <span className="sentiment">{p.negativeBadgeLabel}</span>}</div>
                   <blockquote><ReviewHighlight highlights={review.highlights} text={review.content ?? `${review.textBefore || ''}${review.highlight || ''}${review.textAfter || ''}`} /></blockquote>
                   <div className="review-footer"><span>{review.date}</span>{originalUrl(review.link) && <AppLink className="review-original" href={originalUrl(review.link)} target="_blank" rel="noopener noreferrer">{p.originalLabel}{icon('external')}</AppLink>}</div>
                 </article>)}</div>{!reviews.length && <p className="scr02-note">선택한 채널의 후기가 없습니다. 다른 채널을 선택해 주세요.</p>}</div>
