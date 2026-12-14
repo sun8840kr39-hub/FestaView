@@ -1,4 +1,5 @@
-// Snapshot of backend/analysis/festival_sentiment_lexicon.csv; presentation only.
+// Snapshot of backend/analytics.py KNU-5pt-v1.3 (SENTIMENT_LEXICON, DOUBLE_NEG_RULES, FALSE_NEG_GUIDES); presentation only.
+// Regenerate from backend/analytics.py whenever the lexicon changes.
 export default [
   {
     "term": "강추",
@@ -145,7 +146,55 @@ export default [
     "rule_type": "기본 감성 사전"
   },
   {
-    "term": "기다리",
+    "term": "계속 기다",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "공간 없",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "공간이 없",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "그늘 없",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "그늘이 없",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "기다려야",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "기다리다 지",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "너무 오래",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "대기가 길",
     "score": -1,
     "polarity": "약한 부정",
     "rule_type": "기본 감성 사전"
@@ -157,13 +206,19 @@ export default [
     "rule_type": "기본 감성 사전"
   },
   {
-    "term": "마감",
+    "term": "먹을 곳 없",
     "score": -1,
     "polarity": "약한 부정",
     "rule_type": "기본 감성 사전"
   },
   {
     "term": "미흡",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "벤치 없",
     "score": -1,
     "polarity": "약한 부정",
     "rule_type": "기본 감성 사전"
@@ -181,6 +236,24 @@ export default [
     "rule_type": "기본 감성 사전"
   },
   {
+    "term": "볼 게 없",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "볼거리 없",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "볼게 없",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
     "term": "부족",
     "score": -1,
     "polarity": "약한 부정",
@@ -188,6 +261,12 @@ export default [
   },
   {
     "term": "비싸",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "쉼터 없",
     "score": -1,
     "polarity": "약한 부정",
     "rule_type": "기본 감성 사전"
@@ -205,6 +284,12 @@ export default [
     "rule_type": "기본 감성 사전"
   },
   {
+    "term": "안내가 없",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
     "term": "어려웠",
     "score": -1,
     "polarity": "약한 부정",
@@ -217,37 +302,97 @@ export default [
     "rule_type": "기본 감성 사전"
   },
   {
-    "term": "없다",
+    "term": "오래 걸",
     "score": -1,
     "polarity": "약한 부정",
     "rule_type": "기본 감성 사전"
   },
   {
-    "term": "없습니다",
+    "term": "오래 기다",
     "score": -1,
     "polarity": "약한 부정",
     "rule_type": "기본 감성 사전"
   },
   {
-    "term": "없어",
+    "term": "오래 대기",
     "score": -1,
     "polarity": "약한 부정",
     "rule_type": "기본 감성 사전"
   },
   {
-    "term": "없었",
+    "term": "오래 서",
     "score": -1,
     "polarity": "약한 부정",
     "rule_type": "기본 감성 사전"
   },
   {
-    "term": "오래",
+    "term": "웨이팅이 길",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "자리 없",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "자리가 없",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "장시간 기다",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "재료 마감",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "재미 없",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "재미없",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "조기 마감",
     "score": -1,
     "polarity": "약한 부정",
     "rule_type": "기본 감성 사전"
   },
   {
     "term": "좁아",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "주차장 없",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "줄이 길",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "줄이 너무",
     "score": -1,
     "polarity": "약한 부정",
     "rule_type": "기본 감성 사전"
@@ -260,6 +405,18 @@ export default [
   },
   {
     "term": "추워",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "특색 없",
+    "score": -1,
+    "polarity": "약한 부정",
+    "rule_type": "기본 감성 사전"
+  },
+  {
+    "term": "한참 기다",
     "score": -1,
     "polarity": "약한 부정",
     "rule_type": "기본 감성 사전"
@@ -445,13 +602,19 @@ export default [
     "rule_type": "이중부정 예외"
   },
   {
-    "term": "비싸진않",
+    "term": "위험하지 않",
+    "score": 2,
+    "polarity": "이중부정 반전(긍정)",
+    "rule_type": "이중부정 예외"
+  },
+  {
+    "term": "복잡하지 않",
     "score": 1,
     "polarity": "이중부정 반전(긍정)",
     "rule_type": "이중부정 예외"
   },
   {
-    "term": "위험하지 않",
+    "term": "혼잡하지 않",
     "score": 2,
     "polarity": "이중부정 반전(긍정)",
     "rule_type": "이중부정 예외"
@@ -536,6 +699,36 @@ export default [
   },
   {
     "term": "반영하기로",
+    "score": 0,
+    "polarity": "중립(안내/가정 예외)",
+    "rule_type": "오분류 방지 예외"
+  },
+  {
+    "term": "혼잡 예상",
+    "score": 0,
+    "polarity": "중립(안내/가정 예외)",
+    "rule_type": "오분류 방지 예외"
+  },
+  {
+    "term": "혼잡이 예상",
+    "score": 0,
+    "polarity": "중립(안내/가정 예외)",
+    "rule_type": "오분류 방지 예외"
+  },
+  {
+    "term": "혼잡 가능성",
+    "score": 0,
+    "polarity": "중립(안내/가정 예외)",
+    "rule_type": "오분류 방지 예외"
+  },
+  {
+    "term": "혼잡이 우려",
+    "score": 0,
+    "polarity": "중립(안내/가정 예외)",
+    "rule_type": "오분류 방지 예외"
+  },
+  {
+    "term": "예상됩니다",
     "score": 0,
     "polarity": "중립(안내/가정 예외)",
     "rule_type": "오분류 방지 예외"
