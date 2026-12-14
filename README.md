@@ -1,89 +1,135 @@
 # FestaView (페스타뷰) — 축제 운영문서 · 방문 후기 통합 분석 플랫폼
 
-> 동아 MX School 6회차 핵심 프로젝트 · **얼렁뚝딱팀** (`이가영` · `신윤주` · `박시윤` · `이종혁`)
+> **동아 MX School 6회차 핵심 프로젝트** · **얼렁뚝딱팀** (`이가영` · `신윤주` · `박시윤` · `이종혁`)  
+> **프로젝트 기간:** `2026. 11. 13. ~ 2026. 12. 23.`
 
-축제 공식 운영문서(과업지시서 · 공고문 · RFP)와 실제 방문객 다채널 후기(블로그 · 카페 · 지도)를 4대 운영항목(**주차 · 대기 줄 · 먹거리 · 부스**)으로 대조해 **Gap(계획 대비 현장 불만)**을 도출하고, 차년도 기획 · 입찰 제안서 보완 초안을 생성하는 B2B 웹서비스입니다.
-
----
-
-## 팀원 및 역할
-| 이름 | 담당 영역 |
-|---|---|
-| **이가영** *(팀장)* | 기획 · UI/UX · 프론트엔드 · 일정 관리 |
-| **신윤주** | 기획 · UI/UX · 프론트엔드 (`workspace.html` 등) |
-| **박시윤** | 데이터 수집 · 전처리 · 백엔드 · MySQL DB 설계/연동 |
-| **이종혁** | 텍스트 마이닝 · 감성 분석(감성 사전 · 100문장 검증) · 백엔드(HWPX · CRUD) · 문서 |
+축제 공식 운영문서(과업지시서 · 공고문 · RFP)와 실제 방문객 다채널 후기(블로그 · 카페 · 네이버 지도 · 카카오맵)를 4대 운영항목(**주차 · 대기 줄 · 먹거리 · 부스**)으로 대조해 **Gap(계획 대비 현장 불만)**을 도출하고, 차년도 기획 · 입찰 제안서 보완 초안을 자동 생성하는 B2B 웹서비스입니다.
 
 ---
 
-## 확정 기술 스택
+## 1. 주요 기능
+
+| 영역 | 화면 | 핵심 구현 내용 |
+|---|---|---|
+| **대시보드 · 축제 분석** | `SCR_01 ~ 03` | • 실제 축제(상주 3종 · 담양 1종) ↔ 가상 데모(4종) 전환 조회<br>• 4대 운영항목 · 12개 세부 태그 · 4개 채널 다중 필터 & 모수 병기 차트<br>• **감성 표현 워드클라우드**(`/terms`) · **JS UTF-16 형광펜 원문 하이라이트**(`highlights`)<br>• **개최일 대조(전·중·후·비시즌·미상) · 시간대/연휴/날씨 이슈**(`/timing`) · **4계절 감성 비교**(`/analytics/seasons`)<br>• 비로그인 후기 10건 제한 게이트 (`guest_limited: true`) |
+| **내 축제 작업실 · AI 초안** | `SCR_04 ~ 05` | • 프로젝트 CRUD(생성 · 이름/단계 수정 · 복제 · 삭제) 및 **프로젝트 전용 문서 격리**(`official_docs.project_id`)<br>• 공식문서 업로드(`PDF · HWPX · TXT` + 직접 입력) → **개인정보(PII) 자동 마스킹** 및 **`finally` 원본 즉시 삭제**<br>• 공식 조항 ↔ 선택된 부정 후기 근거 기반 **Claude LLM + 기본 템플릿 Fallback** 보완 초안 생성 (`evidence_selection.py`)<br>• 초안 편집본(`edited_draft`) · 검토 상태(`검토전|검토중|확정`) · 초안 포함 여부 저장 및 **다른 브라우저 재로그인 복원** |
+| **인증 · 접근 제어 · 요금제** | `SCR_06 ~ 08` | • **4종 로그인 실검증 완료:** 이메일(`scrypt` 해시 · 서명 Bearer 토큰) + **카카오 · 네이버 · 구글 OAuth 2.0** (`oauth.py`)<br>• 작업실 API 전체 로그인 필수(`401`) + 본인 소유권 검사(`403` 차단)<br>• 이용 가이드(`SCR_06`) 및 B2B 요금제 안내(`SCR_08`) |
+
+---
+
+## 2. 확정 기술 스택
+
 | 영역 | 사용 기술 |
 |---|---|
-| **Frontend** | `HTML5`, `CSS3`, `JavaScript (Vanilla)` (`1440px` 반응형 디자인 시스템) |
-| **Backend** | `Python 3`, `Flask`, `flask-cors`, `pymysql`, `pypdf`, `zipfile / xml (HWPX)` |
-| **Database** | **`MySQL 8.0`** (공식 9개 정규화 테이블, `utf8mb4` · InnoDB, 학원 공용 DB 구축 완료) |
-| **텍스트 마이닝 · 감성분석** | KNU 5단계(`+2 / +1 / 0 / -1 / -2`) 기반 **축제 도메인 감성 사전 90개 규칙**, 토큰 점수 합산 · 이중부정 반전 · **100문장 검증셋**(이진 정확도 `83.9%`, 부정 탐지 재현율 `100%`) |
-| **AI / 보안** | LLM API (`Claude` + 템플릿 Fallback 이중화), 업로드 문서 **개인정보(PII) 자동 마스킹** 및 **원본 파일 즉시 삭제** |
+| **Frontend** | `React + Vite` (`frontend/view_project`, SPA), `HTML5 / CSS3 / JavaScript` (`workspace.html`), `1440px` 반응형 디자인 시스템 |
+| **Backend** | `Python 3`, `Flask`, `flask-cors`, `PyMySQL`, `itsdangerous`, `pypdf`, 표준 `zipfile · xml.etree.ElementTree` (HWPX) |
+| **Database** | **`MySQL 8.0`** (소문자 9개 정규화 테이블 + `analysis_runs`, `utf8mb4` · InnoDB, 학원 공용 DB 구축 완료) |
+| **텍스트 마이닝 · 감성분석** | KNU 5단계(`+2 / +1 / 0 / -1 / -2`) 기반 **축제 도메인 감성 사전 90개 규칙**, 부분 문자열 오매칭 방지, 이중부정 반전, **층화 100문장 검증셋** |
+| **AI / OAuth / 보안** | `Claude API` (Structured Outputs) + 템플릿 Fallback, Google·Kakao·Naver OAuth 2.0, PII 자동 마스킹 · 업로드 원본 즉시 삭제 · `.env` 분리 |
 
 ---
 
-## 폴더 구조
+## 3. 시스템 아키텍처
+
+```text
+[React + Vite SPA (view_project) / workspace.html]
+          │  HTTP/JSON REST API · Multipart FormData · Authorization: Bearer
+          ▼
+[Python Flask API Server (app.py · oauth.py · analytics.py · evidence_selection.py)]
+          ├──▶ [MySQL 8.0 공용 DB]  (정규화 9테이블 + analysis_runs · 01~15 SQL)
+          ├──▶ [KNU 5단계 감성 엔진] (90규칙 · JS UTF-16 형광펜 · 워드클라우드 · 4계절 분석)
+          └──▶ [Claude LLM / Fallback · Google/Kakao/Naver OAuth · 나라장터 공식문서]
+```
+
+- **4대 보안 원칙:** ① 업로드 원본 파일 `finally: os.remove()` 즉시 삭제 ② 전화번호·이메일·주민번호 자동 마스킹 ③ `.env` 환경변수 분리(`.gitignore`, GitHub 미노출) ④ 작업실 API 토큰 인증(`401`) 및 본인 소유권 검사(`403`)
+
+---
+
+## 4. 데이터 확보 · 감성 분석 검증 요약
+
+| 구분 | 대상 / 출처 | 확보 현황 및 주요 결과 |
+|---|---|---|
+| **실제 후기 (상주 3개 축제)** | 상주곶감 · 상주이야기 · 상주세계모자 (블로그·카페·네이버지도·카카오맵 직접 선별·정제) | 순수 100건 · **314문장** (전체 부정 `40.8%`: 대기 줄 `69.0%` > 주차 `40.0%` > 부스 `35.4%` > 먹거리 `32.3%`) |
+| **실제 후기 (담양 1개 축제)** | 담양대나무축제 (`FST_REAL_DY_01`, 원본 633건 → 1차 유효 244건 → 정제 230건) | KNU 5단계 전체 분석 **915문장** (긍정 `75.6%` · 부정 `24.4%` / 대기 줄 `56.4%` > 주차 `45.8%`, 중립 `3,063건` 제외 투명 공개) |
+| **실제 공식문서** | 조달청 나라장터(`g2b.go.kr`) 상주 축제 입찰공고·과업지시서·RFP | 실제 문서 **3건** (`과업지시서.hwpx`, `공고문.pdf`, `제안요청서.pdf`) |
+| **가상 데모 데이터** | 한빛 강변 봄꽃축제 외 3개 시나리오 축제 (`FST_DEMO_01~04`) | **360건** (블로그·카페·네이버지도·카카오맵 4채널 분산) + 가상 공식문서 6건 |
+| **감성 분석 검증** | 4대 항목별 25문장 층화 검증셋 (`validation_100_sentences.csv`, 100문장) | 이진(긍/부정) 정확도 **`83.9%`**, 부정 탐지 재현율 **`100.0%`** (민원 누락 0건) |
+
+---
+
+## 5. 핵심 트러블슈팅 요약
+
+| 문제 상황 | 원인 | 해결 및 검증 결과 |
+|---|---|---|
+| **카카오 소셜 로그인 `KOE205` 오류** | 비즈앱 전환 전 앱에서 `account_email` 동의항목 요청 | `oauth.py` 카카오 `scope`를 `profile_nickname`으로 조정 + 이메일 미제공 시 결정적 ID(`kakao_<id>@oauth.festaview.local`) 매핑 → 실로그인(`USER_0007`) 성공 |
+| **감성분석 부분 문자열·동음이의어 오매칭** | `시간대별로`(`별로`), `정체성·행정체계`(`정체`), `곶감도 사고`(`사고`), `입장료가 없어요`(`없어`) 등이 부정으로 오분류 | 문맥·음절 경계 기반 오매칭 차단 필터(`analytics.py`) 적용 → 단위 테스트 검증 통과 |
+| **형광펜 원문 위치(Python↔JS) 불일치** | 이모지(`🍜` 등) 포함 문장에서 Python 문자 인덱스와 JS UTF-16 `slice` 위치 차이 발생 | `len(text[:idx].encode('utf-16-le')) // 2` UTF-16 변환 적용 → 이모지 포함 문장 100% 일치 확인 |
+| **타 프로젝트 전용 문서 대조 혼입** | `official_docs`가 `festival_id`로만 조회되어 동일 축제의 타 프로젝트 문서 노출 가능 | `10번 SQL`로 `official_docs.project_id` 추가 (`NULL`=공용, 값=전용 격리) + `401/403` 소유권 차단 |
+| **담양 날짜 미상·미분류 태그 누락** | 초기 파일럿 부정 148건만 존재하고 작성일 누락분이 임의 날짜로 대체됨 | `12·13번 SQL`로 전체 915문장 확장, 명확한 262건 태그 보완, 작성일 누락 24문장 `NULL` 정정 |
+
+---
+
+## 6. 폴더 구조
+
 ```text
 FestaView/
 ├── backend/
-│   ├── app.py                                      # Flask REST API 서버 (14개 API + /api/health, HWPX·PII·CRUD 반영)
-│   ├── API_SPEC.md                                 # 프론트 연동용 전체 API 명세서 (v1.2)
-│   ├── README.md                                   # 백엔드 상세 실행 및 테스트 가이드
-│   ├── 팀원_실행가이드.md                           # 팀원용 로컬/시연 가이드
-│   ├── 01_create_tables.sql ~ 09_insert_sangju...  # MySQL 8.0 9테이블 DDL + 가상 360건 + 상주 314문장 + 공식문서 9건
-│   ├── setup_db.py / run_hwpx_demo.py              # DB 자동 적재 및 실제 나라장터 HWPX 업로드 시연 스크립트
-│   ├── 1_패키지설치_및_DB구축.bat                   # [로컬 DB용] 패키지 설치 + MySQL 자동 적재
-│   ├── 2_서버실행.bat                              # Flask 실행 + /api/health, /compare 자동 오픈
-│   ├── 3_HWPX_업로드_시연.bat                      # 나라장터 HWPX 업로드·마스킹·원본삭제 시연
-│   ├── analysis/
-│   │   ├── festival_sentiment_lexicon.csv          # 축제 도메인 감성 사전 (90개 규칙, +2~-2)
-│   │   ├── run_sangju_merged_pipeline.py           # 토큰 점수 합산 · 4대 항목 감성분석 파이프라인
-│   │   ├── sangju_merged_analysis_summary.json     # 상주 314문장 등급 분포 및 항목별 평균 점수
-│   │   ├── validation_100_sentences.csv            # 4대 항목별 25문장(총 100문장) 층화 검증셋
-│   │   ├── 감성분석_분류근거_및_감성사전.md         # 12/10 피드백 반영 감성 사전 분류 근거 보고서
-│   │   └── 감성분석_100문장_검증리포트.md           # 100문장 혼동행렬 · 정확도 · 오분류 분석 리포트
-│   └── sample_docs/
-│       └── 과업지시서_2027_상주곶감축제_TFS.hwpx    # 실제 나라장터 공식문서 시연 샘플
+│   ├── app.py                        # Flask REST API 메인 서버 (인증·조회·작업실 CRUD·HWPX/PII·AI 초안)
+│   ├── oauth.py                      # 구글 · 카카오 · 네이버 OAuth 2.0 소셜 로그인 Blueprint
+│   ├── analytics.py                  # JS UTF-16 형광펜 · 오매칭 방지 · 워드클라우드 · 개최시기 · 4계절 API
+│   ├── evidence_selection.py         # 선택 근거 기반 AI 초안 프롬프트 범위 검증 모듈
+│   ├── API_SPEC.md                   # 프론트 연동용 전체 REST API 명세서 (v1.5)
+│   ├── README.md                     # 백엔드 상세 실행 · 테스트 가이드
+│   ├── 01_*.sql ~ 15_*.sql           # MySQL 8.0 스키마 · 상주/가상/담양 데이터 · 마이그레이션 SQL
+│   ├── setup_db.py / run_hwpx_demo.py
+│   ├── 1_패키지설치_및_DB구축.bat / 2_서버실행.bat / 3_HWPX_업로드_시연.bat
+│   ├── analysis/                     # KNU 감성 사전(90규칙) · 상주/담양 파이프라인 · 100문장 검증셋 · 리포트
+│   ├── tests/                        # 단위 테스트 4종 (24개 테스트 전체 통과)
+│   └── sample_docs/                  # 나라장터 실제 HWPX 시연 샘플
 └── frontend/
-    └── workspace.html                              # 내 축제 작업실 (SCR_04~05, Flask REST API 실시간 연동 완료)
+    ├── view_project/                 # React + Vite 메인 웹앱 (SCR_01~08)
+    └── workspace.html                # 내 축제 작업실 연동 프로토타입 (SCR_04~05)
 ```
 
 ---
 
-## 팀원 빠른 실행 가이드 (Windows)
+## 7. 빠른 실행 및 테스트 (Windows)
 
-### 방법 A. 학원 공용 DB로 바로 실행 *(추천 · 로컬 MySQL 설치 불필요)*
-1. 저장소 클론 후 최신화: `git pull origin main`
-2. `backend/.env.example`을 복사해 `backend/.env` 생성 → **팀 내부(단톡방)에 공유된 학원 공용 DB 접속 정보**와 `SECRET_KEY` 입력 *(이미 9개 테이블이 적재되어 있어 SQL 재실행 불필요)*
-3. `backend/` 폴더에서 패키지 1회 설치 후 서버 실행:
+### ① 백엔드 실행 (`http://127.0.0.1:5000`)
+1. `git pull origin main`
+2. `backend/.env.example`을 복사해 `backend/.env` 생성 → **팀 내부에 공유된 학원 공용 DB 접속 정보**와 `SECRET_KEY` 입력 *(OAuth/Claude 키는 선택)*
+3. `backend/` 폴더에서 실행:
    ```bat
    pip install -r requirements.txt
+   python app.py
    ```
-   → **`backend/2_서버실행.bat`** 더블클릭 (`http://127.0.0.1:5000/api/health` 정상 확인)
-4. **`frontend/workspace.html`**을 브라우저(또는 VS Code Live Server)로 열면 상단 배지에 `서버 연결됨 · DB 데이터`가 표시되며 실시간 연동됩니다.
-   - *(선택)* 서버가 켜진 상태에서 **`backend/3_HWPX_업로드_시연.bat`** 더블클릭 시 실제 나라장터 `.hwpx` 업로드·PII 마스킹·원본 즉시 삭제 시연 가능
+   > ⚠️ 학원 공용 DB에는 `01~15 SQL`이 이미 반영되어 있습니다. 공용 DB 연결 상태에서는 `1_패키지설치_및_DB구축.bat` 및 `01_create_tables.sql`을 실행하지 마세요.
 
-### 방법 B. 내 PC 로컬 MySQL로 실행
-1. `backend/.env`에 본인 로컬 MySQL 비밀번호(`DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_NAME=festival_review`) 입력
-2. **`backend/1_패키지설치_및_DB구축.bat`** 더블클릭 → **`backend/2_서버실행.bat`** 더블클릭
+### ② 프론트엔드 실행 (`http://127.0.0.1:5173`)
+```bat
+cd frontend\view_project
+npm install
+npm run dev
+```
 
----
-
-## 팀 Git 협업 규칙
-1. **작업 전 최신화:** 작업 시작 전 항상 `git pull origin main`으로 팀원 변경사항을 먼저 반영합니다.
-2. **폴더 분리 작업:** 프론트엔드는 `frontend/`, 백엔드·DB·분석은 `backend/` 내부에서 작업하여 충돌을 최소화합니다.
-3. **커밋 메시지 컨벤션:**
-   - `feat:` 새 기능 구현 (예: `feat(frontend): add dashboard filter`)
-   - `fix:` 버그·오류 수정 (예: `fix(backend): handle empty HWPX section`)
-   - `docs:` 문서·README·명세서 수정
-   - `chore:` 정리·설정 변경
-4. **보안 수칙 (필수):** `.env` 파일, 학원 공용 DB 주소·계정·비밀번호, API 키, 개인정보가 포함된 원본 데이터는 절대 Commit/Push하지 않습니다. (`.gitignore` 유지)
+### ③ 백엔드 자동 단위 테스트 (`24 / 24` 통과)
+```bat
+cd backend
+python -m unittest discover -s tests -v
+```
 
 ---
 
-자세한 내용은 `backend/API_SPEC.md`, `backend/README.md`, `backend/analysis/감성분석_분류근거_및_감성사전.md`, `backend/analysis/감성분석_100문장_검증리포트.md`를 참고하세요.
+## 8. 팀원 소개 및 협업 규칙
+
+| 이름 | 담당 영역 |
+|---|---|
+| **이가영** *(팀장)* | 기획 · UI/UX · 프론트엔드(`React + Vite`) · 일정 관리 |
+| **신윤주** | 기획 · UI/UX · 프론트엔드(`React + Vite` · `workspace.html`) |
+| **박시윤** | 데이터 수집 · 전처리 · 백엔드 · MySQL DB 설계/연동 · `analysis_runs` · 카카오 OAuth 검증 |
+| **이종혁** | 텍스트 마이닝 · KNU 감성분석(90규칙 · 100문장 검증 · 상주/담양) · 백엔드(`oauth.py` · `analytics.py` · HWPX/보안 · 권한) · 문서 |
+
+- **Git 협업 규칙:** 작업 전 `git pull origin main`, 프론트(`frontend/`)와 백엔드(`backend/`)·기능별 Blueprint 모듈 분리로 충돌 최소화, 커밋 컨벤션(`feat:` / `fix:` / `docs:` / `chore:`) 준수
+- **보안 수칙:** `.env` 파일(DB 접속 정보 · 비밀번호 · API/OAuth 키) 및 개인정보 포함 원본 데이터는 절대 GitHub에 업로드하지 않습니다.
+
+> 상세 API 문서는 [backend/API_SPEC.md](./backend/API_SPEC.md)(v1.5), 백엔드 상세 가이드는 [backend/README.md](./backend/README.md)를 참고하세요.
