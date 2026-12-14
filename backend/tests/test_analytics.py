@@ -143,61 +143,6 @@ class AnalyticsTests(unittest.TestCase):
         neg_terms = {h["term"] for h in real_neg["highlights"] if h["polarity"] == "부정"}
         self.assertTrue({"별로", "정체", "사고", "위험"}.issubset(neg_terms))
 
-    def test_context_false_positives_v13(self):
-        # 실제 후기에서 확인된 문맥 오분류: 부정 표현이 잡히면 안 됨
-        clean_cases = [
-            "공물이 상주에 매겨져 사고파는 폐단이 크다고 적었습니다.",
-            "공지 2026 상주곶감축제 곶감사고 ~ 간식 먹자!",
-            "돌아보고 다시 와서 사고, 밥 먹고 들어와서 또 사고",
-            "워낙 큰규모행사고 볼거리고 넘치다보니",
-            "🎈 아이들이 기다리던 에어바운스!",
-            "다양한 프로그램이 여러분을 기다리고 있어요.",
-            "구입 후 냉동 보관하면 오래 두고 먹을 수 있어요.",
-            "상주 곶감은 얼마나 오래되었나요.",
-            "품절 없는 축제 · 감으로 노는 축제",
-            "인기 곶감은 오전 중 품절 가능성 있어요.",
-            "아이들이 지루할 틈이 없습니다.",
-            "사실상 죽녹원 무료 입장이나 다름없어요!",
-            "국수를 즐기는 낭만을 놓칠 수 없습니다.",
-            "특산품이든 바가지가 전혀 없다는 점이었어요.",
-            "쓰레기 하나가 없습니다.",
-            "주차장이 많아서 크게 불편함은 없었어요.",
-            "입장료와 주차장 위치는 소개문에 없어요.",
-            "상주시 누리집에는 입장료 안내가 없습니다.",
-            "입장료 상주시 누리집에 안내 없음 — 출발 전 확인",
-            "입장 마감 18:00 이처럼 정해져 있어요.",
-            "사전접수는 4월 24일 마감, 퍼레이드도 있어요.",
-            "혼잡도 분석 5월 3일~5일",
-            "가족이 덜 힘들게 도는 죽녹원 동선",
-            "공연만 보고 가기엔 아쉬울 정도로 다채로운 프로그램",
-        ]
-        for text in clean_cases:
-            with self.subTest(text=text):
-                res = an.analyze_sentence(text)
-                neg_terms = [h["term"] for h in res["highlights"] if h["polarity"] == "부정"]
-                self.assertEqual(neg_terms, [])
-
-        # 실제 불만은 그대로 부정이어야 함
-        real_cases = {
-            "사람들이 많아서 기다리는 줄이 많아 한시간 넘게 서 있었어요.": "기다리",
-            "추운 날씨에 꽤나 오래 기다렸다는 거고": "오래",
-            "남편이 기다리느라 고생했어요.": "기다리",
-            "행사장 주변 도로에는 주차를 할 수 없습니다.": "없습니다",
-            "5시30분 마감 35분에 도착해서 짤렸어요.": "마감",
-            "축제 기간에는 주차 공간이 매우 부족하고 혼잡 합니다!": "혼잡",
-            "안전사고가 날 뻔했어요.": "사고",
-            "현장에 안내 없어서 한참 헤맸어요.": "안내 없",
-        }
-        for text, term in real_cases.items():
-            with self.subTest(text=text):
-                res = an.analyze_sentence(text)
-                neg_terms = {h["term"] for h in res["highlights"] if h["polarity"] == "부정"}
-                self.assertIn(term, neg_terms)
-                self.assertEqual(res["sentiment"], "부정")
-
-        # 새 이중부정 반전
-        self.assertEqual(an.analyze_sentence("가는 길, 어렵지 않아요!")["sentiment"], "긍정")
-
     def test_js_utf16_emoji_offsets_exact(self):
         # 4바이트 이모지(🍜 = UTF-16 length 2)가 앞에 있어도 JS slice가 정확히 일치해야 함
         text = "🍜 쌀국수가 맛있고, 🚶‍♂️ 대기줄이 불편했어요!"

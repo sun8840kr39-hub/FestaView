@@ -15,7 +15,7 @@ from collections import defaultdict
 
 from flask import Blueprint, jsonify, request
 
-LEXICON_VERSION = "KNU-5pt-v1.3"
+LEXICON_VERSION = "KNU-5pt-v1.2"
 SENTIMENTS = ("긍정", "부정")
 
 # 축제별 대표 개최 기간 (월-일 기준, 연도별 반복 개최 축제 대조용)
@@ -128,8 +128,6 @@ DOUBLE_NEG_RULES = [
     ("위험하지 않", re.compile(r"위험\s*하지\s*않"), 2),
     ("복잡하지 않", re.compile(r"복잡\s*하지\s*않"), 1),
     ("혼잡하지 않", re.compile(r"혼잡\s*하지\s*않"), 2),
-    ("어렵지 않", re.compile(r"어렵\s*지\s*않"), 1),
-    ("힘들지 않", re.compile(r"힘들\s*지\s*않"), 1),
 ]
 
 # 3) 기본 KNU 5단계 축제 도메인 감성 사전 (+2/+1/-1/-2)
@@ -152,38 +150,11 @@ SENTIMENT_LEXICON = {
 _SORTED_LEXICON = sorted(SENTIMENT_LEXICON.items(), key=lambda kv: (-len(kv[0]), kv[0]))
 
 # 부분 문자열 오매칭 방지 패턴
-# '입장료가 없어요', '바가지가 전혀 없다', '쓰레기 하나가 없습니다'처럼 부담·불편이 '없다'는 긍정 맥락
 _FREE_NO_PREFIX_RE = re.compile(
-    r"(입장료|주차비|체험비|참가비|이용료|요금|비용|걱정|부담|문제|불편함?|부족함|후회|손색|무리|지장|아쉬움"
-    r"|바가지|쓰레기|카페인|품절|스트레스|웨이팅)"
-    r"(가|이|도|은|는|을|를|\s){0,3}(하나(가|도)?\s*)?((전혀|별로|딱히|크게|거의|하나도)\s*)?$"
-)
-# '지루할 틈이 없어요', '다름없어요', '놓칠 수 없습니다', '이만한 품종이 없다' 같은 긍정·중립 관용구
-_NO_IDIOM_PREFIX_RE = re.compile(
-    r"(틈이|틈도|다름|따로|장난|이만한\s*\S+|빠진\s*(것|게)이?|"
-    r"(빼놓을|놓칠|지나칠|않을|안\s?나올|견줄|단정할|비교할)\s*(수|순)\s*(가|는|도)?)\s*$"
-)
-# '소개문에 없어요', '누리집에는 입장료 안내가 없습니다'처럼 자료에 정보가 없다는 설명(방문 경험 아님)
-_INFO_ABSENT_PREFIX_RE = re.compile(
-    r"(소개문|누리집|홈페이지|공식\s*안내|공개\s*안내|안내문)(에|에는|에서|엔)?\s(\S+\s){0,3}$"
+    r"(입장료|주차비|체험비|참가비|이용료|요금|비용|걱정|부담|문제|불편|부족함|후회|손색|무리|지장|아쉬움)"
+    r"(가|이|도|은|는|을|를|\s){0,3}$"
 )
 _BUY_SAGO_PREFIX_RE = re.compile(r"(도|를|을|거|것|많이|잔뜩|하나|둘)\s+$")
-# '사고'는 사고(accident) 맥락일 때만 부정. '사고파는', '곶감사고', '기념품 사고', '행사고'는 제외
-_ACCIDENT_PREFIX_RE = re.compile(r"(안전|교통|충돌|추락|낙상|인명|대형|압사|화재|차량|접촉)$")
-_ACCIDENT_SUFFIX_RE = re.compile(
-    r"^(가|는|도|를|로)?\s*(발생|위험|우려|예방|방지|대비|당|났|날\s|날까|나지|나면|나서|가\s*나|가\s*났|가\s*날|를\s*막)"
-)
-# '기다리'는 대기 부담이 드러날 때만 부정. '기다리던 축제', '여러분을 기다리고 있어요'는 기대·환영 표현
-_WAIT_SUFFIX_RE = re.compile(r"^(느라|다가|다\s|다지|기\s*(힘|지루|지쳐)|는\s*(줄|데만|게\s*힘))")
-_WAIT_CONTEXT_RE = re.compile(r"(줄|오래|한참|장시간|시간\s*넘|분\s*넘|분\s*이상|시간\s*이상|지쳐|지루|힘들|대기)")
-# '오래'는 기다림·소요 맥락일 때만 부정. '오래 두고 먹을', '오래 이어져 온'은 제외
-_LONG_SUFFIX_RE = re.compile(r"^\s*(기다|걸|서\s*있|서있|줄|대기|지체|머물러야)")
-_SOLDOUT_OK_SUFFIX_RE = re.compile(r"^\s*(없|걱정|가능성|될\s*수|임박|주의|예상|되기\s*전)")
-# '입장 마감 18:00', '4월 24일 마감' 같은 시간 안내
-_CLOSE_TIME_SUFFIX_RE = re.compile(r"^\s*[:：]?\s*\d{1,2}\s*[:：시]\s*\d")
-_CLOSE_DATE_PREFIX_RE = re.compile(r"\d+\s*일\s*$")
-# '혼잡도', '혼잡 예상', '혼잡을 피하는'은 예보·안내
-_CROWD_GUIDE_SUFFIX_RE = re.compile(r"^(도|\s*(가능성|예상|대비)|\s*[을를]\s*(피|줄|덜))")
 
 
 def _to_utf16_offset(text: str, py_index: int) -> int:
@@ -191,20 +162,10 @@ def _to_utf16_offset(text: str, py_index: int) -> int:
     return len(text[:py_index].encode("utf-16-le")) // 2
 
 
-# '바가지가 전혀 없다', '쓰레기 하나가 없습니다', '불편함은 없었어요'처럼 부정 명사가 '없다'로 부정되는 경우
-_ABSENT_NOUNS = ("불편", "쓰레기", "바가지", "품절", "혼잡", "부족", "짜증", "정체", "위험")
-_ABSENT_SUFFIX_RE = re.compile(
-    r"^(함|감)?(이|가|은|는|도)?\s*(하나(가|도)?\s*)?((전혀|별로|딱히|크게|거의|하나도)\s*)?없"
-)
-
-
 def _is_false_positive(term: str, text: str, start: int, end: int) -> bool:
     """부분 문자열·동음이의어 오매칭 여부를 판별한다."""
     prefix = text[:start]
     suffix = text[end:]
-
-    if term in _ABSENT_NOUNS and _ABSENT_SUFFIX_RE.search(suffix):
-        return True
 
     if term == "별로":
         # '시간대별로', '지역별로', '종류별로' 등 앞 음절에 붙은 조사/접미사 차단
@@ -215,45 +176,12 @@ def _is_false_positive(term: str, text: str, start: int, end: int) -> bool:
         if suffix.startswith(("성", "불명")) or (prefix.endswith("행") and suffix.startswith("계")):
             return True
     elif term == "사고":
-        # 사고(accident) 맥락만 부정: '접촉사고', '안전사고', '사고 위험', '사고가 났'
-        if _ACCIDENT_PREFIX_RE.search(prefix):
-            return False
-        if suffix.startswith(("싶", "파")) or _BUY_SAGO_PREFIX_RE.search(prefix):
-            return True  # '사고싶다', '사고파는', '곶감도 사고'
-        if prefix and "가" <= prefix[-1] <= "힣":
-            return True  # '곶감사고', '행사고'
-        return not _ACCIDENT_SUFFIX_RE.search(suffix)
-    elif term == "기다리":
-        if _WAIT_SUFFIX_RE.search(suffix):
-            return False
-        return not _WAIT_CONTEXT_RE.search(prefix[-12:] + " " + suffix[:16])
-    elif term == "오래":
-        if suffix.startswith(("된", "되", "도록")):
-            return True  # '오래된 전통', '오래도록'
-        return not (_LONG_SUFFIX_RE.search(suffix) or "줄" in prefix[-8:])
-    elif term == "품절":
-        if _SOLDOUT_OK_SUFFIX_RE.search(suffix):
-            return True  # '품절 없는 축제', '품절 가능성'
-    elif term == "마감":
-        if _CLOSE_TIME_SUFFIX_RE.search(suffix) or _CLOSE_DATE_PREFIX_RE.search(prefix):
-            return True
-    elif term == "혼잡":
-        if _CROWD_GUIDE_SUFFIX_RE.search(suffix) or prefix.rstrip().endswith("덜"):
-            return True
-    elif term in ("아쉬", "아쉽"):
-        if re.match(r"^울\s*(정도|만큼)", suffix):
-            return True  # '그냥 가기엔 아쉬울 정도로 다채로운'
-    elif term == "힘들":
-        if prefix.rstrip().endswith("덜"):
-            return True  # '덜 힘들게'
-    elif term == "안내 없":
-        # '누리집에 안내 없음'은 자료 확인 메모(방문 경험 아님). '현장에 안내 없어서 헤맸다'는 그대로 부정
-        if re.search(r"(소개문|누리집|홈페이지|공식\s*사이트)(에|에는|엔)?\s*$", prefix):
+        # '곶감도 사고', '간식을 사고', '사고싶다' 차단
+        if suffix.startswith("싶") or _BUY_SAGO_PREFIX_RE.search(prefix):
             return True
     elif term in ("없어", "없었", "없다", "없습니다"):
-        # '입장료가 없어요', '지루할 틈이 없어요', '소개문에 없어요' 등 긍정·관용·정보 부재 맥락 차단
-        tail = prefix[-24:]
-        if _FREE_NO_PREFIX_RE.search(tail) or _NO_IDIOM_PREFIX_RE.search(tail) or _INFO_ABSENT_PREFIX_RE.search(tail):
+        # '입장료가 없어요', '걱정 없이', '불편 없어' 등 긍정/무료 맥락 차단
+        if _FREE_NO_PREFIX_RE.search(prefix[-14:]):
             return True
     return False
 
