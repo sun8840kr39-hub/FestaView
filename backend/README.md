@@ -34,7 +34,7 @@
 | `oauth.py` | 구글 · 카카오 · 네이버 OAuth 2.0 소셜 로그인 Blueprint |
 | `analytics.py` | JS UTF-16 형광펜 위치 계산 · 오매칭 방지 · 워드클라우드 표현별 집계 Blueprint |
 | `evidence_selection.py` | 선택 근거 기반 AI 초안 프롬프트 범위 검증 모듈 |
-| `01~15 *.sql` | MySQL 8.0 정규화 스키마 · 상주/가상/담양 데이터 · 분석 이력(`analysis_runs`) · 마이그레이션 SQL |
+| `01~16 *.sql` | MySQL 8.0 10테이블·94컬럼(전 컬럼 COMMENT) 스키마 · 상주/가상/담양 데이터 · `analysis_runs` · 마이그레이션 SQL |
 | `analysis/` | KNU 5단계 감성 사전(90규칙) · 상주/담양 파이프라인 · 100문장 검증셋 · 리포트 |
 | `tests/` | 단위 테스트 4종 (`24개` 테스트 케이스) |
 | `API_SPEC.md` | 프론트엔드 연동용 REST API 명세서 (`v1.5`) |
@@ -51,7 +51,7 @@
    ```
 3. **`2_서버실행.bat`** 더블클릭 → Flask 서버(`http://127.0.0.1:5000`) 실행 *(시연 중 검은 창 유지)*
 
-> ⚠️ **주의:** 학원 공용 DB에는 `01~13 SQL`이 **이미 전부 반영**되어 있습니다. 공용 DB 연결 상태에서는 **`1_패키지설치_및_DB구축.bat` 및 `01_create_tables.sql`을 절대 실행하지 마세요!** *(테이블이 초기화됩니다)*
+> ⚠️ **주의:** 학원 공용 DB에는 `01~16 SQL`이 **이미 전부 반영**되어 있습니다. 공용 DB 연결 상태에서는 **`1_패키지설치_및_DB구축.bat` 및 `01_create_tables.sql`을 절대 실행하지 마세요!** *(테이블이 초기화됩니다)*
 
 ### 방법 B. 내 PC 로컬 MySQL로 실행
 1. `.env`에 로컬 MySQL 정보(`DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_USER=root`, `DB_PASSWORD=본인비번`, `DB_NAME=festival_review`) 입력

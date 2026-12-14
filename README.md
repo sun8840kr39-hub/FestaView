@@ -23,7 +23,7 @@
 |---|---|
 | **Frontend** | `React + Vite` (`frontend/view_project`, SPA), `HTML5 / CSS3 / JavaScript` (`workspace.html`), `1440px` 반응형 디자인 시스템 |
 | **Backend** | `Python 3`, `Flask`, `flask-cors`, `PyMySQL`, `itsdangerous`, `pypdf`, 표준 `zipfile · xml.etree.ElementTree` (HWPX) |
-| **Database** | **`MySQL 8.0`** (소문자 9개 정규화 테이블 + `analysis_runs`, `utf8mb4` · InnoDB, 학원 공용 DB 구축 완료) |
+| **Database** | **`MySQL 8.0`** (소문자 10개 정규화 테이블 · 94개 컬럼 전 컬럼 `COMMENT` 적용, `utf8mb4` · InnoDB, 학원 공용 DB 구축 완료) |
 | **텍스트 마이닝 · 감성분석** | KNU 5단계(`+2 / +1 / 0 / -1 / -2`) 기반 **축제 도메인 감성 사전 90개 규칙**, 부분 문자열 오매칭 방지, 이중부정 반전, **층화 100문장 검증셋** |
 | **AI / OAuth / 보안** | `Claude API` (Structured Outputs) + 템플릿 Fallback, Google·Kakao·Naver OAuth 2.0, PII 자동 마스킹 · 업로드 원본 즉시 삭제 · `.env` 분리 |
 
@@ -36,7 +36,7 @@
           │  HTTP/JSON REST API · Multipart FormData · Authorization: Bearer
           ▼
 [Python Flask API Server (app.py · oauth.py · analytics.py · evidence_selection.py)]
-          ├──▶ [MySQL 8.0 공용 DB]  (정규화 9테이블 + analysis_runs · 01~15 SQL)
+          ├──▶ [MySQL 8.0 공용 DB]  (정규화 10테이블 · 94컬럼 · 01~16 SQL)
           ├──▶ [KNU 5단계 감성 엔진] (90규칙 · JS UTF-16 형광펜 · 워드클라우드 · 4계절 분석)
           └──▶ [Claude LLM / Fallback · Google/Kakao/Naver OAuth · 나라장터 공식문서]
 ```
@@ -80,7 +80,7 @@ FestaView/
 │   ├── evidence_selection.py         # 선택 근거 기반 AI 초안 프롬프트 범위 검증 모듈
 │   ├── API_SPEC.md                   # 프론트 연동용 전체 REST API 명세서 (v1.5)
 │   ├── README.md                     # 백엔드 상세 실행 · 테스트 가이드
-│   ├── 01_*.sql ~ 15_*.sql           # MySQL 8.0 스키마 · 상주/가상/담양 데이터 · 마이그레이션 SQL
+│   ├── 01_*.sql ~ 16_*.sql           # MySQL 8.0 10테이블·94컬럼 스키마 · 데이터 · 마이그레이션 SQL
 │   ├── setup_db.py / run_hwpx_demo.py
 │   ├── 1_패키지설치_및_DB구축.bat / 2_서버실행.bat / 3_HWPX_업로드_시연.bat
 │   ├── analysis/                     # KNU 감성 사전(90규칙) · 상주/담양 파이프라인 · 100문장 검증셋 · 리포트
@@ -103,7 +103,7 @@ FestaView/
    pip install -r requirements.txt
    python app.py
    ```
-   > ⚠️ 학원 공용 DB에는 `01~15 SQL`이 이미 반영되어 있습니다. 공용 DB 연결 상태에서는 `1_패키지설치_및_DB구축.bat` 및 `01_create_tables.sql`을 실행하지 마세요.
+   > ⚠️ 학원 공용 DB에는 `01~16 SQL`이 이미 반영되어 있습니다. 공용 DB 연결 상태에서는 `1_패키지설치_및_DB구축.bat` 및 `01_create_tables.sql`을 실행하지 마세요.
 
 ### ② 프론트엔드 실행 (`http://127.0.0.1:5173`)
 ```bat
