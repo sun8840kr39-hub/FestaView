@@ -1,6 +1,6 @@
 # FestaView Backend — Flask + MySQL 8.0
 
-> 전체 API 엔드포인트 · 권한 정책 · 응답 예시는 **[API_SPEC.md](./API_SPEC.md)**(v1.3)를 참고하세요.
+> 전체 API 엔드포인트 · 권한 정책 · 응답 예시는 **[API_SPEC.md](./API_SPEC.md)**(v1.5)를 참고하세요.
 
 ---
 
@@ -21,8 +21,8 @@
 4. **담양 전체 감성분석 교체 (`12번 SQL`) & 가상 데모 4채널 분산 (`11번 SQL`):**
    - `FST_REAL_DY_01`(담양대나무축제): KNU 5단계 감성 사전(90규칙 · 12개 태그) 적용 **긍정+부정 전체 `915문장`**(긍정 `75.6%` · 부정 `24.4%`) 공용 DB 교체 완료
    - `FST_DEMO_01~04`(가상 4개, 360건): 네이버 블로그·카페·네이버 지도·카카오맵 4채널 분산 완료 *(실제 상주 데이터 100% 원본 보존)*
-5. **단위 테스트 `22 / 22` 통과 & 풀스택 E2E 검증 완료 (`tests/`):**
-   - `test_auth_scope_restore.py`(5) · `test_oauth.py`(6) · `test_analytics.py`(5) · `test_selected_evidence.py`(6) 전체 통과
+5. **단위 테스트 `24 / 24` 통과 & 풀스택 E2E 검증 완료 (`tests/`):**
+   - `test_auth_scope_restore.py`(5) · `test_oauth.py`(6) · `test_analytics.py`(7, 개최시기·4계절 포함) · `test_selected_evidence.py`(6) 전체 통과
 
 ---
 
@@ -34,10 +34,10 @@
 | `oauth.py` | 구글 · 카카오 · 네이버 OAuth 2.0 소셜 로그인 Blueprint |
 | `analytics.py` | JS UTF-16 형광펜 위치 계산 · 오매칭 방지 · 워드클라우드 표현별 집계 Blueprint |
 | `evidence_selection.py` | 선택 근거 기반 AI 초안 프롬프트 범위 검증 모듈 |
-| `01~13 *.sql` | MySQL 8.0 정규화 스키마 · 상주/가상/담양 데이터 · 마이그레이션 SQL |
+| `01~15 *.sql` | MySQL 8.0 정규화 스키마 · 상주/가상/담양 데이터 · 분석 이력(`analysis_runs`) · 마이그레이션 SQL |
 | `analysis/` | KNU 5단계 감성 사전(90규칙) · 상주/담양 파이프라인 · 100문장 검증셋 · 리포트 |
-| `tests/` | 단위 테스트 4종 (`22개` 테스트 케이스) |
-| `API_SPEC.md` | 프론트엔드 연동용 REST API 명세서 (`v1.3`) |
+| `tests/` | 단위 테스트 4종 (`24개` 테스트 케이스) |
+| `API_SPEC.md` | 프론트엔드 연동용 REST API 명세서 (`v1.5`) |
 
 ---
 
@@ -64,13 +64,13 @@
 
 ## 자동 테스트 & 브라우저 10초 검증
 
-### 1. 백엔드 전체 단위 테스트 (`22 / 22` 통과)
+### 1. 백엔드 전체 단위 테스트 (`24 / 24` 통과)
 ```bat
 python -m unittest discover -s tests -v
 ```
 - `test_auth_scope_restore.py` (5) — 비로그인 `401` · 타인 `403` 차단 · 프로젝트 문서 격리 · 편집본 재접속 복원 · 비로그인 10건 제한
 - `test_oauth.py` (6) — 구글·카카오·네이버 OAuth 2.0 로그인·콜백·CSRF `state`·프론트 `#token` 리다이렉트
-- `test_analytics.py` (5) — 오매칭 차단(`~별로` 등) · JS UTF-16 이모지 인덱스 · 이중부정 분리 · 워드클라우드 집계
+- `test_analytics.py` (7) — 오매칭 차단(`~별로` 등) · JS UTF-16 이모지 인덱스 · 이중부정 분리 · 워드클라우드 · 개최시기·4계절 분석
 - `test_selected_evidence.py` (6) — 선택 근거 필터링 · 입력 검증 · 레거시 호환성
 
 ### 2. 브라우저 공개 API 동작 확인
