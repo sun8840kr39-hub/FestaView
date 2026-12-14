@@ -35,7 +35,7 @@ export default function AnalysisPage({ openRequest }) {
   useEffect(()=>{if(openRequest?.type)setPanel(openRequest.type)},[openRequest])
   useEffect(()=>{if(panel && dialog.current&&!dialog.current.open)dialog.current.showModal()},[panel])
   const festival=festivals.find(item=>item.festival_id===festival_id)
-  const data=loaded?operationsView(defaults,loaded.summary,loaded.reviews):null
+  const data=loaded?operationsView(defaults,loaded.summary,loaded.reviews,loaded.guest_limited):null
   const choose=id=>{setFestivalId(id);setEvidence(null);setChannel('전체');const url=new URL(window.location.href);url.searchParams.set('festival_id',id);url.searchParams.delete('evidence');navigate(url.pathname + url.search + url.hash, { replace: true })}
   return <div className="fv-analysis-stack">
     <div className="fv-analysis-header"><div className="app"><div className="main-head">
