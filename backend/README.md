@@ -4,25 +4,19 @@
 
 ---
 
-## 최신 업데이트 요약 (2026-12-11)
+## 최신 업데이트 요약 (2026-12-14)
 
-1. **백엔드 v1.3 접근 권한 · 문서 격리 · 작업 저장/복원 (`10번 SQL`, `app.py`):**
-   - 작업실 API 전체(`/api/projects*`)에 로그인 토큰(`Authorization: Bearer <token>`) 필수(`401`) + 본인 소유권 검사(`403` 차단) 적용
-   - 비로그인 후기 조회 10건 제한 게이트(`guest_limited: true`) 적용
-   - `official_docs.project_id` 추가로 프로젝트 전용 문서 격리 (타 프로젝트 대조·초안 혼입 차단)
-   - `GET/PATCH/DELETE /api/projects/<id>/actions` 추가 — 초안 편집본(`edited_draft`)·초안 포함(`include_in_draft`)·검토 상태(`review_status`) 저장 및 재접속 복원
-2. **구글 · 카카오 · 네이버 소셜 로그인 OAuth 2.0 (`oauth.py`):**
-   - 별도 Flask Blueprint 모듈 분리 (`/api/auth/oauth/providers`, `/<provider>/login`, `/<provider>/callback`)
-   - 개발자 콘솔 앱 키 발급 후 `.env` 입력 시 코드 수정 없이 즉시 활성화 (`.env.example` 참고)
-3. **분석 화면용 형광펜(JS UTF-16) · 워드클라우드 집계 · 데이터 검수 보완 (`analytics.py`, `13번 SQL`):**
-   - 부분 문자열 오매칭 차단(`시간대별로`, `행정체계`, `곶감도 사고`, `입장료가 없어요` 등)
-   - 미분류 태그 `313건` 중 명확한 `262건` 기존 12태그로 보완 매핑(담양 `188 → 35건`, 불명확한 `51건`만 `NULL` 유지) + 날짜 미상 `24문장` `NULL` 구분
-   - 워드클라우드 집계(`GET /api/festivals/<id>/terms`), 표현별 후기+형광펜(`GET /api/festivals/<id>/terms/reviews?term=...`), 형광펜 헬퍼(`POST /api/analytics/highlights`) 추가
-4. **담양 전체 감성분석 교체 (`12번 SQL`) & 가상 데모 4채널 분산 (`11번 SQL`):**
-   - `FST_REAL_DY_01`(담양대나무축제): KNU 5단계 감성 사전(90규칙 · 12개 태그) 적용 **긍정+부정 전체 `915문장`**(긍정 `75.6%` · 부정 `24.4%`) 공용 DB 교체 완료
-   - `FST_DEMO_01~04`(가상 4개, 360건): 네이버 블로그·카페·네이버 지도·카카오맵 4채널 분산 완료 *(실제 상주 데이터 100% 원본 보존)*
+1. **감성 사전 정밀화(`KNU-5pt-v1.3`) & 실제 후기 재채점 (`17번 SQL`, `analytics.py`):**
+   - 오매칭 주범이던 단독 `기다리`·`오래`·`없어/없다` 제거 → `오래 기다`·`장시간 기다`·`자리 없`·`공간 없` 등 실제 불편 구문만 매칭 + 사전 안내형(`혼잡 예상`·`혼잡 가능성`) 예외 추가
+   - 중립 오매칭 `176건` 제외 및 부정→긍정 `7건` 교정 (`상주곶감` 대기 줄 `65.2% → 32.0%`, `담양` 대기 줄 `56.4% → 25.8%`, `담양` 전체 `805문장` · `analysis_runs` 중립 제외 `3,173건` 동기화)
+2. **4종 로그인 실검증 완료 (`oauth.py` · `15번 SQL`):**
+   - 이메일(`Festa2026!`) + **카카오(`USER_0007`) · 네이버(`USER_0008`) · 구글(`USER_0009`) OAuth 2.0** 학원 공용 DB 실로그인·토큰 발급 검증 완료
+3. **10테이블 · 94컬럼 전 컬럼 `COMMENT` 100% 일치 (`10~16 SQL`):**
+   - 작업실 권한(`401/403`) · `official_docs.project_id` 문서 격리 · 초안 편집/복원(`10번 SQL`), 가상 4채널 분산(`11번 SQL`), 담양 전체 분석(`12번 SQL`), 태그/날짜 `NULL` 검수(`13번 SQL`), `analysis_runs` & `reviews` 분석 컬럼(`14번 SQL`), 전 컬럼 `COMMENT` 반영(`16번 SQL`) 완료
+4. **분석 화면 고도화 API (`analytics.py`, `API_SPEC v1.5`):**
+   - JS UTF-16 형광펜(`highlights`) · 워드클라우드(`/terms`, `/terms/reviews`) · 개최일 대조/시기(`/timing`) · 4계절 감성 비교(`/analytics/seasons`) 구현
 5. **단위 테스트 `24 / 24` 통과 & 풀스택 E2E 검증 완료 (`tests/`):**
-   - `test_auth_scope_restore.py`(5) · `test_oauth.py`(6) · `test_analytics.py`(7, 개최시기·4계절 포함) · `test_selected_evidence.py`(6) 전체 통과
+   - `test_auth_scope_restore.py`(5) · `test_oauth.py`(6) · `test_analytics.py`(7, v1.3 오매칭·개최시기·4계절 포함) · `test_selected_evidence.py`(6) 전체 통과
 
 ---
 
@@ -34,7 +28,7 @@
 | `oauth.py` | 구글 · 카카오 · 네이버 OAuth 2.0 소셜 로그인 Blueprint |
 | `analytics.py` | JS UTF-16 형광펜 위치 계산 · 오매칭 방지 · 워드클라우드 표현별 집계 Blueprint |
 | `evidence_selection.py` | 선택 근거 기반 AI 초안 프롬프트 범위 검증 모듈 |
-| `01~16 *.sql` | MySQL 8.0 10테이블·94컬럼(전 컬럼 COMMENT) 스키마 · 상주/가상/담양 데이터 · `analysis_runs` · 마이그레이션 SQL |
+| `01~17 *.sql` | MySQL 8.0 10테이블·94컬럼(전 컬럼 COMMENT) 스키마 · 상주/가상/담양 데이터 · `analysis_runs` · KNU v1.3 재채점(`17번 SQL`) |
 | `analysis/` | KNU 5단계 감성 사전(90규칙) · 상주/담양 파이프라인 · 100문장 검증셋 · 리포트 |
 | `tests/` | 단위 테스트 4종 (`24개` 테스트 케이스) |
 | `API_SPEC.md` | 프론트엔드 연동용 REST API 명세서 (`v1.5`) |
@@ -51,7 +45,7 @@
    ```
 3. **`2_서버실행.bat`** 더블클릭 → Flask 서버(`http://127.0.0.1:5000`) 실행 *(시연 중 검은 창 유지)*
 
-> ⚠️ **주의:** 학원 공용 DB에는 `01~16 SQL`이 **이미 전부 반영**되어 있습니다. 공용 DB 연결 상태에서는 **`1_패키지설치_및_DB구축.bat` 및 `01_create_tables.sql`을 절대 실행하지 마세요!** *(테이블이 초기화됩니다)*
+> ⚠️ **주의:** 학원 공용 DB에는 `01~17 SQL`이 **이미 전부 반영**되어 있습니다. 공용 DB 연결 상태에서는 **`1_패키지설치_및_DB구축.bat` 및 `01_create_tables.sql`을 절대 실행하지 마세요!** *(테이블이 초기화됩니다)*
 
 ### 방법 B. 내 PC 로컬 MySQL로 실행
 1. `.env`에 로컬 MySQL 정보(`DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_USER=root`, `DB_PASSWORD=본인비번`, `DB_NAME=festival_review`) 입력
@@ -76,9 +70,9 @@ python -m unittest discover -s tests -v
 ### 2. 브라우저 공개 API 동작 확인
 | 순서 | 주소 | 정상 확인 포인트 |
 |---|---|---|
-| ① | http://127.0.0.1:5000/api/health | `"ok": true`, `festivals: 8`, `reviews: 1582`, 공용 DB 연결 확인 |
-| ② | http://127.0.0.1:5000/api/festivals/FST_REAL_01/summary | 상주곶감축제 4대 항목별 긍정·부정 비율 |
-| ③ | http://127.0.0.1:5000/api/festivals/FST_REAL_DY_01/summary | 담양대나무축제 915문장 4대 항목별 긍정·부정 비율 |
+| ① | http://127.0.0.1:5000/api/health | `"ok": true`, `festivals: 8`, `reviews: 1406`, 공용 DB 연결 확인 |
+| ② | http://127.0.0.1:5000/api/festivals/FST_REAL_01/summary | 상주곶감축제 4대 항목별 긍정·부정 비율 (`v1.3` 반영) |
+| ③ | http://127.0.0.1:5000/api/festivals/FST_REAL_DY_01/summary | 담양대나무축제 805문장 4대 항목별 비율 + `analysis_runs` 중립 제외 `3,173건` |
 | ④ | http://127.0.0.1:5000/api/festivals/FST_REAL_01/terms | 워드클라우드 감성 표현별 문장 수 · `review_ids` 집계 |
 | ⑤ | http://127.0.0.1:5000/api/auth/oauth/providers | 구글 · 카카오 · 네이버 OAuth 활성화 상태 및 콜백 URL |
 
