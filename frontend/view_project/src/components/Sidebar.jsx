@@ -1,3 +1,4 @@
+import { useAnalysisCriteria } from './AnalysisCriteria'
 import { useNavigate } from 'react-router'
 import AppLink from '../utils/AppLink'
 import { authUrl } from '../utils/authNavigation'
@@ -14,6 +15,7 @@ const NavIcon = ({ name }) => (
 
 const Sidebar = ({ collapsed, onToggle, activeScreen = 'analysis' }) => {
   const navigate = useNavigate()
+  const openCriteria = useAnalysisCriteria()
   const { requestWorkspace } = useWorkspaceAccess()
   const { user, status } = useAuth()
   const displayName = user?.name?.trim() || '사용자'
@@ -35,6 +37,7 @@ const Sidebar = ({ collapsed, onToggle, activeScreen = 'analysis' }) => {
         <button type="button" className={`menu-button${activeScreen === 'workspace' ? ' active' : ''}`} aria-current={activeScreen === 'workspace' ? 'page' : undefined} onClick={() => requestWorkspace('/?screen=SCR_04')} aria-label="내 축제 작업실" title={collapsed ? '내 축제 작업실' : undefined}><NavIcon name="folder" /><span className="sidebar-label">내 축제 작업실</span></button>
       </nav>
       <div className="sidebar-bottom">
+        <button type="button" className="menu-button" onClick={openCriteria} aria-label="분석 기준" title={collapsed ? '분석 기준' : undefined}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v2"/></svg><span className="sidebar-label">분석 기준</span></button>
         <button type="button" className="menu-button" onClick={() => navigate('/#usage-guide')} aria-label="이용 가이드" title={collapsed ? '이용 가이드' : undefined}><NavIcon name="guide" /><span className="sidebar-label">이용 가이드</span></button>
         {!user && status !== 'checking' && <div className="sidebar-demo sidebar-label"><p>데모 워크스페이스</p><p>가상 축제 데이터로<br />분석부터 과제 저장까지 경험하세요.</p></div>}
         {user || status === 'checking'
