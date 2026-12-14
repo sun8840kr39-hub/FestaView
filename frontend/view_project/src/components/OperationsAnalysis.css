@@ -293,3 +293,5 @@
 .fv-operations .review-pagination button[aria-current=page] { background: #7845C5; color: #FFFFFF; }
 .fv-operations .review-pagination button:disabled { opacity: .35; cursor: default; }
 .fv-operations .review-pagination button:focus-visible { outline: 2px solid #7845C5; outline-offset: 2px; }
+
+.representative-more{padding:0 24px 20px;text-align:center}.representative-more button{width:100%;padding:12px 18px;border:1px solid #ddcdf2;border-radius:6px;background:#faf7ff;color:#7845c5;font:inherit;font-size:13px;cursor:pointer}.representative-more button:hover{background:#f2eafa}.representative-more button span{margin-left:8px}

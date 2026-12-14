@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router'
 import AppLink from '../utils/AppLink'
 import { useAuth } from '../services/auth'
-import { authUrl } from '../utils/authNavigation'
+import { useWorkspaceAccess } from '../services/WorkspaceAccess'
 import React from 'react'
 import logo from '../assets/페스타뷰 로고.png'
 
@@ -13,6 +13,7 @@ const NavIcon = ({ name }) => (
 
 const Sidebar = ({ collapsed, onToggle, activeScreen = 'analysis' }) => {
   const navigate = useNavigate()
+  const { requestWorkspace } = useWorkspaceAccess()
   const { user, status } = useAuth()
   const displayName = user?.name?.trim() || '사용자'
   return (
@@ -30,7 +31,7 @@ const Sidebar = ({ collapsed, onToggle, activeScreen = 'analysis' }) => {
       <p className="sidebar-section-label sidebar-label">축제 워크스페이스</p>
       <nav className="sidebar-menu">
         <AppLink className={`menu-button${activeScreen === 'analysis' ? ' active' : ''}`} href="/?screen=SCR_02" aria-current={activeScreen === 'analysis' ? 'page' : undefined} aria-label="축제 분석" title={collapsed ? '축제 분석' : undefined}><NavIcon name="chart" /><span className="sidebar-label">축제 분석</span></AppLink>
-        <button type="button" className={`menu-button${activeScreen === 'workspace' ? ' active' : ''}`} aria-current={activeScreen === 'workspace' ? 'page' : undefined} onClick={() => navigate(user ? '/?screen=SCR_04' : authUrl('login', '/?screen=SCR_04'))} aria-label="내 축제 작업실" title={collapsed ? '내 축제 작업실' : undefined}><NavIcon name="folder" /><span className="sidebar-label">내 축제 작업실</span></button>
+        <button type="button" className={`menu-button${activeScreen === 'workspace' ? ' active' : ''}`} aria-current={activeScreen === 'workspace' ? 'page' : undefined} onClick={() => requestWorkspace('/?screen=SCR_04')} aria-label="내 축제 작업실" title={collapsed ? '내 축제 작업실' : undefined}><NavIcon name="folder" /><span className="sidebar-label">내 축제 작업실</span></button>
       </nav>
       <div className="sidebar-bottom">
         <button type="button" className="menu-button" onClick={() => navigate('/#usage-guide')} aria-label="이용 가이드" title={collapsed ? '이용 가이드' : undefined}><NavIcon name="guide" /><span className="sidebar-label">이용 가이드</span></button>

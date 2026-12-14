@@ -1,7 +1,8 @@
+import { getSocialProviders, startSocialLogin, finishSocialLogin, hasSocialCallback } from '../services/socialAuth'
 import { useNavigate } from 'react-router'
 import AppLink from '../utils/AppLink'
 import { authenticate } from '../services/auth'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import logo from '../assets/페스타뷰 로고.png'
 import { authUrl, safeReturnPath } from '../utils/authNavigation'
 import './AuthPage.css'
@@ -10,16 +11,44 @@ export default function AuthPage({ mode = 'login' }) {
   const navigate = useNavigate()
   const signup = mode === 'signup'
   const returnTo = safeReturnPath(new URLSearchParams(window.location.search).get('returnTo') || (window.location.pathname.startsWith('/auth/') ? '/' : window.location.pathname + window.location.search))
+  const returnParams = new URLSearchParams(new URL(returnTo, window.location.origin).search)
+  const authContext = ['SCR_04', 'SCR_05'].includes(returnParams.get('screen'))
+    ? '가입·로그인 후 내 축제 작업실에서 프로젝트를 준비할 수 있어요.'
+    : ['evidence', 'term_evidence', 'timing_evidence'].some(key => returnParams.has(key))
+      ? '가입·로그인 후 선택한 조건의 후기 근거로 돌아갑니다.'
+      : returnParams.get('screen') === 'SCR_02'
+        ? '가입·로그인 후 보던 축제 분석으로 돌아갑니다. 담은 과제는 이 브라우저에 유지돼요.'
+        : ''
   const [values, setValues] = useState({ name: '', email: '', password: '', confirm: '' })
   const [errors, setErrors] = useState({})
   const [visible, setVisible] = useState(false)
   const [notice, setNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const fields = useRef({})
+  const [providers,setProviders]=useState(null)
+  const [socialBusy,setSocialBusy]=useState(hasSocialCallback)
+  const callbackStarted=useRef(false)
+  useEffect(()=>{
+    const controller=new AbortController()
+    getSocialProviders(controller.signal).then(setProviders).catch(e=>{if(e.name!=='AbortError')setProviders({})})
+    return()=>controller.abort()
+  },[])
+  useEffect(()=>{
+    if(callbackStarted.current||!hasSocialCallback())return
+    callbackStarted.current=true
+    finishSocialLogin().then(path=>navigate(path,{replace:true})).catch(e=>{setNotice(e.message);setSocialBusy(false)})
+  },[navigate])
+  const socialLogin=async(provider,label)=>{
+    if(socialBusy||submitting)return
+    if(!providers?.[provider]?.enabled){setNotice(`${label} 로그인은 아직 설정되지 않았습니다. 이메일 로그인을 이용해 주세요.`);return}
+    setSocialBusy(true);setNotice('')
+    try {await startSocialLogin(provider,returnTo)}catch(e){setNotice(e.status===503?`${label} 로그인 설정을 확인해 주세요.`:e.message);setSocialBusy(false)}
+  }
+
   const update = event => { const { name, value } = event.target; setValues(previous => ({ ...previous, [name]: value })); setErrors(previous => ({ ...previous, [name]: '' })); setNotice('') }
   const submit = async event => {
     event.preventDefault()
-    if (submitting) return
+    if (submitting || socialBusy) return
     const next = {}
     if (signup && !values.name.trim()) next.name = '이름을 입력해 주세요.'
     if (!values.email.trim()) next.email = '이메일을 입력해 주세요.'
@@ -48,8 +77,9 @@ export default function AuthPage({ mode = 'login' }) {
     <div className="auth-shell"><AppLink className="auth-brand" href="/" aria-label="FestaView 홈"><img src={logo} alt="" /><span>FestaView</span></AppLink>
       <section className="auth-card" aria-labelledby="auth-title">
         <header><h1 id="auth-title">{signup ? '회원가입' : '로그인'}</h1><p>{signup ? 'FestaView를 시작해 보세요.' : '축제 자료와 개선 과제를 한곳에서 관리하세요.'}</p></header>
-        {returnTo.includes('SCR_04') || returnTo.includes('SCR_05') ? <p className="auth-context">내 축제 작업실을 이용하려면 로그인이 필요합니다.</p> : null}
-        <div className="auth-socials">{[['naver', 'N', '네이버'], ['kakao', '●', '카카오'], ['google', 'G', 'Google']].map(([provider, icon, label]) => <button className={`auth-social ${provider}`} key={provider} type="button" onClick={() => setNotice(`${label} 로그인은 준비 중입니다.`)}><span aria-hidden="true">{icon}</span>{label}로 계속하기</button>)}</div>
+        {authContext && <p className="auth-context">{authContext}</p>}
+        <div className="auth-socials">{[['naver', 'N', '네이버'], ['kakao', '●', '카카오'], ['google', 'G', 'Google']].map(([provider, icon, label]) => <button className={`auth-social ${provider}`} key={provider} type="button" disabled={socialBusy || submitting || providers===null} onClick={() => socialLogin(provider,label)}><span aria-hidden="true">{icon}</span>{label}로 계속하기</button>)}</div>
+        {socialBusy && <p className="auth-notice" role="status">소셜 로그인을 확인하는 중입니다…</p>}
         <div className="auth-divider"><span>이메일로 {signup ? '회원가입' : '로그인'}</span></div>
         <form noValidate onSubmit={submit}>
           {signup && field('name', '이름', 'text', '이름', 'name')}
@@ -57,7 +87,7 @@ export default function AuthPage({ mode = 'login' }) {
           {field('password', '비밀번호', visible ? 'text' : 'password', signup ? '8자 이상 입력' : '비밀번호', signup ? 'new-password' : 'current-password')}
           {signup && field('confirm', '비밀번호 확인', visible ? 'text' : 'password', '비밀번호 다시 입력', 'new-password')}
           {notice && <p className="auth-notice" role="status">{notice}</p>}
-          <button className="auth-submit" type="submit" disabled={submitting} aria-busy={submitting}>{submitting ? '처리 중…' : signup ? '회원가입' : '로그인'}</button>
+          <button className="auth-submit" type="submit" disabled={submitting || socialBusy} aria-busy={submitting || socialBusy}>{submitting ? '처리 중…' : signup ? '회원가입' : '로그인'}</button>
         </form>
         <p className="auth-switch">{signup ? '이미 계정이 있으신가요?' : '아직 계정이 없으신가요?'} <AppLink href={authUrl(signup ? 'login' : 'signup', returnTo)}>{signup ? '로그인' : '회원가입'}</AppLink></p>
         

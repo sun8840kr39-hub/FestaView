@@ -1,9 +1,18 @@
+import { isFreePlan } from '../services/planAccess'
+import { consumeAnalysisTask } from '../services/pendingAnalysisTask'
+import WorkspaceInvitation from './WorkspaceInvitation'
+import { useNavigate } from 'react-router'
+import { authUrl } from '../utils/authNavigation'
+import ReviewHighlight from './ReviewHighlight'
 import { BASKET_EVENT } from '../services/analysisBasket'
 import AppLink from '../utils/AppLink'
 import { useAuth } from '../services/auth'
 import React, { useEffect, useId, useRef, useState } from 'react'
 import defaults from '../data/operationsData'
 import './OperationsAnalysis.css'
+
+const TASK_INVITE_SEEN = 'festaview-task-invitation-seen-v1'
+let taskInviteSeenThisSession = false
 
 const STORAGE_KEY = 'festaview-operations-savedIssues-v1'
 const keyOf = issue => `${issue.topicName}|${issue.name}`
@@ -23,8 +32,13 @@ function originalUrl(link) {
 }
 
 /** 운영 항목별 후기 분석 섹션. p는 식스샵의 property 객체와 같습니다. */
-export default function OperationsAnalysis({ data = defaults, onSelectionChange, onSavedChange, channel = '전체', onOpenEvidence, storageKey = STORAGE_KEY }) {
+export default function OperationsAnalysis({ data = defaults, onSelectionChange, onSavedChange, channel = '전체', onOpenEvidence, storageKey = STORAGE_KEY, festival_id }) {
   const { user } = useAuth()
+  const navigate = useNavigate()
+  const [reviewInvitation,setReviewInvitation] = useState(false)
+  const [taskInvitation,setTaskInvitation] = useState(null)
+  const [taskNotice,setTaskNotice] = useState('')
+  const [taskError,setTaskError] = useState('')
   const [topic, setTopic] = useState('all')
   const [issueKey, setIssueKey] = useState(null)
   const [sort, setSort] = useState('relevance')
@@ -77,9 +91,37 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
     setExpanded(!expanded)
   }
   const closeBasis = () => { dialogRef.current?.close(); setBasisOpen(false) }
+  useEffect(() => {
+    if (!user || !festival_id) return
+    const pending = consumeAnalysisTask(festival_id)
+    if (!pending) return
+    if (!p.issues.some(issue => keyOf(issue) === pending)) {
+      setTaskNotice('선택했던 과제를 현재 분석에서 찾을 수 없습니다. 다시 선택해 주세요.')
+      return
+    }
+    setSaved(previous => previous.includes(pending) ? previous : [...previous, pending])
+    setIssueKey(pending)
+    setTaskNotice(`${pending.replace('|', ' · ')} 과제를 담았어요.`)
+  }, [user, festival_id, p.issues])
+  const continueTaskAuth = mode => {
+    try {
+      navigate(authUrl(mode, `/?screen=SCR_02&festival_id=${encodeURIComponent(festival_id)}`))
+    } catch { setTaskError('선택한 과제를 임시 보관하지 못했어요. 브라우저 저장소 설정을 확인해 주세요.') }
+  }
   const toggleIssueSaved = key => {
     if (key === null) return
+    const adding = !saved.includes(key)
     setSaved(previous => previous.includes(key) ? previous.filter(item => item !== key) : [...previous, key])
+    if (!user && adding) {
+      let seen = taskInviteSeenThisSession
+      try { seen = seen || localStorage.getItem(TASK_INVITE_SEEN) === '1' } catch { /* Use the session fallback when storage is unavailable. */ }
+      if (!seen) {
+        taskInviteSeenThisSession = true
+        try { localStorage.setItem(TASK_INVITE_SEEN, '1') } catch { /* The current session still shows the invitation only once. */ }
+        setTaskError('')
+        setTaskInvitation(key)
+      }
+    }
   }
   const toggleSaved = () => toggleIssueSaved(currentKey)
 
@@ -139,9 +181,10 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
                 <div className="evidence-toolbar"><p>{p.reviewCountLabel} <strong>{reviews.length}문장</strong>{reviews.length > 0 && <span> · {reviewPage}/{reviewPageCount} 페이지</span>}</p><select className="sort-select" aria-label="후기 정렬" value={sort} onChange={event => setSort(event.target.value)}><option value="relevance">{p.sortRelevanceLabel}</option><option value="recent">{p.sortRecentLabel}</option></select></div>
                 <div className="review-list" aria-live="polite"><div className="review-group">{pageReviews.map(review => <article className="review" key={review.rank}>
                   <div className="review-meta"><div className="source">{review.source}<span className="source-id">{review.sourceId}</span></div><span className="sentiment">{p.negativeBadgeLabel}</span></div>
-                  <blockquote>{review.textBefore}{review.highlight && <mark>{review.highlight}</mark>}{review.textAfter}</blockquote>
+                  <blockquote><ReviewHighlight highlights={review.highlights} text={review.content ?? `${review.textBefore || ''}${review.highlight || ''}${review.textAfter || ''}`} /></blockquote>
                   <div className="review-footer"><span>{review.date}</span>{originalUrl(review.link) && <AppLink className="review-original" href={originalUrl(review.link)} target="_blank" rel="noopener noreferrer">{p.originalLabel}{icon('external')}</AppLink>}</div>
                 </article>)}</div>{!reviews.length && <p className="scr02-note">선택한 채널의 후기가 없습니다. 다른 채널을 선택해 주세요.</p>}</div>
+                {(!user || isFreePlan(user)) && reviews.length >= 10 && reviewPage === reviewPageCount && <div className="representative-more"><button type="button" onClick={()=>setReviewInvitation(true)}>{user?'이용 범위 알아보기':'후기 더보기'} <span aria-hidden="true">→</span></button></div>}
                 {reviewPageCount > 1 && <nav className="review-pagination" aria-label="방문 후기 페이지">
                   <button type="button" aria-label="이전 후기 페이지" disabled={reviewPage === 1} onClick={() => goReviewPage(reviewPage - 1)}>‹</button>
                   {Array.from({ length: reviewPageCount }, (_, index) => index + 1).map(page => <button type="button" key={page} aria-label={`후기 ${page}페이지`} aria-current={reviewPage === page ? 'page' : undefined} onClick={() => goReviewPage(page)}>{page}</button>)}
@@ -153,6 +196,9 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
           </section>
           <p className="analysis-disclosure">{icon('info')}<span>{p.disclosure}</span></p>
         </div>
+        {taskNotice && <div className="task-saved-notice" role="status">{taskNotice}<button type="button" aria-label="과제 저장 알림 닫기" onClick={()=>setTaskNotice('')}>×</button></div>}
+        {taskInvitation && <WorkspaceInvitation variant="task" taskLabel={taskInvitation.replace('|',' · ')} error={taskError} onClose={()=>setTaskInvitation(null)} onAuthenticate={continueTaskAuth}/>}
+        {reviewInvitation && <WorkspaceInvitation variant={isFreePlan(user)?"upgrade":"reviews"} onViewPlans={()=>navigate('/?screen=SCR_08')} onClose={()=>setReviewInvitation(false)} onAuthenticate={mode=>navigate(authUrl(mode,`/?screen=SCR_02&festival_id=${encodeURIComponent(festival_id || '')}&evidence=${encodeURIComponent(JSON.stringify({topic:current?.topicName,tag:current?.name,channel,sentiment:'부정'}))}`))}/>}
         <dialog ref={dialogRef} className="operations-basis-dialog" aria-labelledby={`${id}-basis-title`} onCancel={event => { event.preventDefault(); closeBasis() }} onClose={() => setBasisOpen(false)}>
           <h2 id={`${id}-basis-title`}>{p.basisTitle}</h2><p>{p.basisDetails}</p><button type="button" className="button primary" onClick={closeBasis}>{p.basisConfirmLabel}</button>
         </dialog>

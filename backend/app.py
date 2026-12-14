@@ -1175,5 +1175,24 @@ def generate_action(project_id):
     }), 201
 
 
+from oauth import register_oauth
+register_oauth(app, get_cursor, _next_id, _public_user, _issue_token, TOKEN_MAX_AGE)
+
+from analytics import register_analytics
+
+def _analytics_optional_user_id():
+    header = request.headers.get('Authorization', '')
+    if not header.startswith('Bearer '):
+        return None
+    try:
+        return _serializer().loads(header[7:], max_age=TOKEN_MAX_AGE).get('user_id')
+    except (BadSignature, SignatureExpired):
+        return None
+
+register_analytics(app, get_cursor, _analytics_optional_user_id, guest_review_limit=10)
+
+from timing_global import register_global_timing
+register_global_timing(app, get_cursor, _analytics_optional_user_id)
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=int(os.getenv("PORT", "5000")), debug=True)

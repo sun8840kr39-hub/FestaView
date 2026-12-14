@@ -1,5 +1,4 @@
 import AppLink from '../utils/AppLink'
-import { authUrl } from '../utils/authNavigation'
 import { useId } from 'react'
 import homeFeaturesData from '../data/homeFeaturesData'
 import './HomeFeatures.css'
@@ -31,7 +30,7 @@ export default function HomeFeatures({ data = homeFeaturesData }) {
               <div className="feature-top"><span className="feature-step">{card.stepLabel}</span><span className="feature-icon"><FeatureIcon name={card.icon} /></span></div>
               <h3 className="card-title">{card.title}</h3>
               <p className="card-desc">{card.description}</p>
-              {card.link?.value && <AppLink className="text-link" href={card.link.value.includes('SCR_04') ? authUrl('login', '/' + card.link.value) : card.link.value}>{card.linkText}<svg className="icon sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></AppLink>}
+              {card.link?.value && <AppLink className="text-link" href={card.link.value}>{card.linkText}<svg className="icon sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></AppLink>}
             </article>)}
           </div>
         </section>
