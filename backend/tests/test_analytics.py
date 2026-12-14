@@ -131,6 +131,10 @@ class AnalyticsTests(unittest.TestCase):
             "곶감도 사고 기념품도 사고싶어요.",
             "행정체계와 축제 정체성을 잘 살렸습니다.",
             "입장료가 없어서 가족 모두 부담 없이 즐겼어요.",
+            "담양 대나무축제가 여러분을 기다리고 있어요.",
+            "오래된 거목과 오래 두고 먹을 수 있는 건시 선물세트입니다.",
+            "그 구조의 독창성에 감탄하지 않을 수 없었습니다.",
+            "오후 2시 이후 혼잡 예상됩니다.",
         ]
         for text in clean_cases:
             with self.subTest(text=text):
@@ -142,6 +146,10 @@ class AnalyticsTests(unittest.TestCase):
         real_neg = an.analyze_sentence("음식이 별로였고 도로 정체 때문에 접촉사고 위험이 컸어요.")
         neg_terms = {h["term"] for h in real_neg["highlights"] if h["polarity"] == "부정"}
         self.assertTrue({"별로", "정체", "사고", "위험"}.issubset(neg_terms))
+
+        real_wait = an.analyze_sentence("30분 넘게 오래 기다렸고 앉을 자리가 없어요.")
+        wait_terms = {h["term"] for h in real_wait["highlights"] if h["polarity"] == "부정"}
+        self.assertTrue({"오래 기다", "자리가 없"}.issubset(wait_terms))
 
     def test_js_utf16_emoji_offsets_exact(self):
         # 4바이트 이모지(🍜 = UTF-16 length 2)가 앞에 있어도 JS slice가 정확히 일치해야 함
