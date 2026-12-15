@@ -1,4 +1,4 @@
-// Snapshot of backend/analytics.py KNU-5pt-v1.3.1 (SENTIMENT_LEXICON, DOUBLE_NEG_RULES, FALSE_NEG_GUIDES); presentation only.
+// Snapshot of backend/analytics.py KNU-5pt-v1.4 (SENTIMENT_LEXICON, DOUBLE_NEG_RULES, FALSE_NEG_GUIDES); presentation only.
 // Regenerate from backend/analytics.py whenever the lexicon changes (same order as analysis/festival_sentiment_lexicon.csv).
 export default [
   {
@@ -602,6 +602,18 @@ export default [
     "rule_type": "이중부정 예외"
   },
   {
+    "term": "불편함 없",
+    "score": 2,
+    "polarity": "이중부정 반전(긍정)",
+    "rule_type": "이중부정 예외"
+  },
+  {
+    "term": "정체 없",
+    "score": 2,
+    "polarity": "이중부정 반전(긍정)",
+    "rule_type": "이중부정 예외"
+  },
+  {
     "term": "아쉽지 않",
     "score": 1,
     "polarity": "이중부정 반전(긍정)",
@@ -759,6 +771,24 @@ export default [
   },
   {
     "term": "예상됩니다",
+    "score": 0,
+    "polarity": "중립(안내/가정 예외)",
+    "rule_type": "오분류 방지 예외"
+  },
+  {
+    "term": "예상돼요",
+    "score": 0,
+    "polarity": "중립(안내/가정 예외)",
+    "rule_type": "오분류 방지 예외"
+  },
+  {
+    "term": "예상되어",
+    "score": 0,
+    "polarity": "중립(안내/가정 예외)",
+    "rule_type": "오분류 방지 예외"
+  },
+  {
+    "term": "대비하여",
     "score": 0,
     "polarity": "중립(안내/가정 예외)",
     "rule_type": "오분류 방지 예외"

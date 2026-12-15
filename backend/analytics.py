@@ -15,7 +15,7 @@ from collections import defaultdict
 
 from flask import Blueprint, jsonify, request
 
-LEXICON_VERSION = "KNU-5pt-v1.3.1"
+LEXICON_VERSION = "KNU-5pt-v1.4"
 SENTIMENTS = ("긍정", "부정")
 
 # 축제별 대표 개최 기간 (월-일 기준, 연도별 반복 개최 축제 대조용)
@@ -116,11 +116,36 @@ FALSE_NEG_GUIDES = [
     "부족할 수 있", "아쉬움을 남길 뻔", "걱정은 덜어", "불편함 없이", "최소화",
     "만전을 기해", "중요합니다", "검토될 예정", "반영하기로",
     "혼잡 예상", "혼잡이 예상", "혼잡 가능성", "혼잡이 우려", "예상됩니다",
+    "예상돼요", "예상되어", "대비하여",
 ]
+
+# 1-2) 부정 판정 문장 내 순수 팁·사전 안내 예외 (total_score < 0일 때만 적용, 긍정 추천 문장은 유지)
+#      단, 실제 방문 경험 불만(과거형·직접 경험)이 함께 있으면 예외 미적용(부정 유지)
+_TIP_ADVISORY_RE = re.compile(
+    r"(꿀팁|방문\s*팁|주차\s*팁|주차\s*안내|교통\s*안내|이용\s*팁|관람\s*팁|"
+    r"주차\s*정보|교통\s*정보|교통편\s*가이드|방문\s*시\s*참고|"
+    r"권장(합니다|드립니다|해요|해\s*드립니다)?|"
+    r"추천(합니다|드립니다|해요|해\s*드려요|드려요|해\s*드립니다)?|"
+    r"고려해\s*보|참고하(세요|시길|면)|미리\s*(확인|체크|예약|도착|알아보)|"
+    r"일찍\s*(가시|도착|방문|출발|서둘러)|오전\s*(방문|일찍|시간대)|평일\s*방문|"
+    r"가급적|활용하(세요|시는|면)|이용하(세요|시는\s*것|시길|면\s*좋)|"
+    r"방문\s*전|출발\s*전|방문\s*계획이라면|계획하시면|여유를\s*두세요|"
+    r"운영될\s*예정|예정입니다|출처\s*[-:]|"
+    r"혼잡할\s*예정|혼잡\s*가능|혼잡하므로|혼잡하니|만차될\s*확률|"
+    r"피하고\s*싶다면|피하는\s*방법|피하기\s*위해|인파\s*피하기|"
+    r"것이\s*좋습니다|감안해야\s*합니다)"
+)
+_REAL_COMPLAINT_GUARD_RE = re.compile(
+    r"(심했|힘들었|불편했|아쉬웠|답답했|짜증|최악|실망|엉망|바가지|고생|"
+    r"기다렸|막혔|막혀서|못\s*했|못했|포기했|돌아갔|없어서\s*힘|없어서\s*불편|"
+    r"빡셈|빡세|느꼈|겪었|먹었는데|갔는데|왔는데|다녀왔|가보니|가봤는데|해보니)"
+)
 
 # 2) 이중 부정 반전 규칙 (띄어쓰기 허용 정규식 -> 긍정 점수로 반전, 부정 집계와 분리)
 DOUBLE_NEG_RULES = [
     ("불편하지 않", re.compile(r"불편\s*하지\s*않"), 2),
+    ("불편함 없", re.compile(r"불편함[은이]?\s*없"), 2),
+    ("정체 없", re.compile(r"정체[가]?\s*없"), 2),
     ("아쉽지 않", re.compile(r"아쉽\s*지\s*않"), 1),
     ("부족하지 않", re.compile(r"부족\s*하지\s*않"), 1),
     ("막히지 않", re.compile(r"막히\s*지\s*않"), 2),
@@ -313,6 +338,28 @@ def analyze_sentence(text: str):
                 token_labels.append(f"{canonical}(+{sc}:이중부정)")
             else:
                 token_labels.append(f"{canonical}({'+' if sc > 0 else ''}{sc})")
+
+    # 4) v1.4: 부정 점수 문장이면서 실제 경험 불만 없이 순수 팁·사전 안내인 경우 중립 예외 처리
+    if total_score < 0:
+        m_tip = _TIP_ADVISORY_RE.search(text)
+        if m_tip and not _REAL_COMPLAINT_GUARD_RE.search(text):
+            ts, te = m_tip.start(), m_tip.end()
+            tip_text = m_tip.group(0)
+            return {
+                "sentiment": "중립",
+                "sentiment_score": 0,
+                "sentiment_level": "중립(팁·안내예외)",
+                "matched_tokens": f"{tip_text}(0:팁예외)",
+                "highlights": [{
+                    "start": _to_utf16_offset(text, ts),
+                    "end": _to_utf16_offset(text, te),
+                    "text": tip_text,
+                    "term": tip_text,
+                    "polarity": "중립",
+                    "score": 0,
+                    "rule": "tip_exception",
+                }],
+            }
 
     if total_score >= 2:
         sentiment, level = "긍정", "강한 긍정"

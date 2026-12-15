@@ -183,6 +183,36 @@ class AnalyticsTests(unittest.TestCase):
         self.assertEqual(guide["sentiment_score"], 0)
         self.assertEqual(guide["highlights"][0]["rule"], "guide_exception")
 
+    def test_v14_tip_advisory_exception_and_real_complaint_guard(self):
+        # 순수 팁·사전 안내 문장 (부정 키워드 포함) -> 중립(팁·안내예외)
+        for text in (
+            "꿀팁 : 축제기간에는 차량 정체가 심하니 오전시간대 일찍 가는 걸 권장드립니다.",
+            "1. 주차 꿀팁 : 죽녹원 정문은 금방 만차예요.",
+            "축제 기간에는 혼잡하니 대중교통 또는 오전 방문을 추천드려요.",
+        ):
+            with self.subTest(tip=text):
+                res = an.analyze_sentence(text)
+                self.assertEqual(res["sentiment"], "중립")
+                self.assertEqual(res["sentiment_score"], 0)
+                self.assertEqual(res["highlights"][0]["rule"], "tip_exception")
+
+        # 실제 방문 경험 불만 + 팁이 함께 있으면 부정 유지
+        real_exp = an.analyze_sentence(
+            "담양 들어가는 길부터 정체가 심했고 주말 방문 예정이라면 일찍 움직이는 게 좋을 것 같더라고요."
+        )
+        self.assertEqual(real_exp["sentiment"], "부정")
+
+        # 긍정 추천 문장은 팁 예외에 걸리지 않고 긍정 유지
+        pos_tip = an.analyze_sentence("아이들과 오전 방문 추천해요! 너무 재밌고 좋았어요.")
+        self.assertEqual(pos_tip["sentiment"], "긍정")
+
+        # v1.4 이중부정 보강: 불편함 없 / 정체 없 -> 긍정
+        for text in ("여유롭고 임시 주차장이 많아서 크게 불편함은 없었어요.", "정체 없이 현장에 도착할 수 있습니다."):
+            with self.subTest(double_neg=text):
+                res = an.analyze_sentence(text)
+                self.assertEqual(res["sentiment"], "긍정")
+                self.assertTrue(any(h["rule"] == "double_negation" for h in res["highlights"]))
+
     def test_wordcloud_terms_deduplicates_per_sentence_and_separates_double_neg(self):
         res = self.client.get("/api/festivals/FEST_A/terms")
         self.assertEqual(res.status_code, 200)
