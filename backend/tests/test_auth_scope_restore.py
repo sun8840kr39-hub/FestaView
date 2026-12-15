@@ -16,6 +16,7 @@ class InMemoryDB:
         self.reset()
 
     def reset(self):
+        self.users = {"USER_A": {"plan_type": "ENTERPRISE"}, "USER_B": {"plan_type": "FREE"}}
         self.projects = {
             "PRJ_A": {
                 "project_id": "PRJ_A",
@@ -111,6 +112,11 @@ class FakeCursor:
         s = " ".join(sql.split())
         self.rows = []
         self.rowcount = 0
+
+        if s.startswith("SELECT plan_type FROM users WHERE user_id = %s"):
+            user = DB.users.get(params[0])
+            self.rows = [dict(user)] if user else []
+            return
 
         # Projects lookup (single)
         if "FROM projects p JOIN festivals f" in s and "WHERE p.project_id = %s" in s:
@@ -366,13 +372,27 @@ class AuthScopeRestoreTests(unittest.TestCase):
         self.assertEqual(g["offset"], 0)
         self.assertEqual(len(g["data"]), 10)
 
-        # Authenticated user gets full limit=25
+        # Enterprise user gets full limit=25
         auth_res = self.client.get("/api/festivals/FEST_A/reviews?limit=25", headers=self.headers_a)
         self.assertEqual(auth_res.status_code, 200)
         a = auth_res.get_json()
         self.assertTrue(a["authenticated"])
         self.assertFalse(a["guest_limited"])
         self.assertEqual(len(a["data"]), 25)
+        self.assertFalse(a["review_limited"])
+
+    def test_free_review_limit_cannot_be_bypassed_with_offset(self):
+        for path in ("/api/reviews", "/api/festivals/FEST_A/reviews"):
+            with self.subTest(path=path):
+                response = self.client.get(path + "?limit=100&offset=20", headers=self.headers_b)
+                self.assertEqual(response.status_code, 200)
+                data = response.get_json()
+                self.assertTrue(data["authenticated"])
+                self.assertTrue(data["review_limited"])
+                self.assertEqual(data["offset"], 0)
+                self.assertEqual(data["limit"], 10)
+                self.assertLessEqual(len(data["data"]), 10)
+                self.assertEqual(data["accessible_total"], min(data["total"], 10))
 
 
 if __name__ == "__main__":
