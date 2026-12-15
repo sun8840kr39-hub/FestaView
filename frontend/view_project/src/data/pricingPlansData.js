@@ -101,7 +101,7 @@ export default {
       ]
     },
     {
-      "name": "기업 도입",
+      "name": "기업 맞춤",
       "icon": "building",
       "isFeatured": false,
       "badge": "",

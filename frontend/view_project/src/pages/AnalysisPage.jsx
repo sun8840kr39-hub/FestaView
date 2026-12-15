@@ -1,3 +1,4 @@
+import AnalysisHelp from '../components/AnalysisHelp'
 import { useAuth } from '../services/auth'
 import useRetainedQuery from '../services/useRetainedQuery'
 import DataRefreshFrame from '../components/DataRefreshFrame'
@@ -60,6 +61,6 @@ export default function AnalysisPage({ openRequest }) {
       {evidence&&<LiveEvidence reviews={loaded.reviews} initial={evidence} festival_id={displayFestivalId} onClose={()=>setEvidence(null)} />}
     </DataRefreshFrame>}
     <div id="analysis-timing" className="fv-analysis-section"><TimingBubbles /></div>
-    <dialog ref={dialog} className="analysis-top-dialog" onClose={()=>setPanel(null)} onCancel={event=>{event.preventDefault();dialog.current.close();setPanel(null)}} aria-label={panel==='tasks'?'저장한 개선 과제':'이용 가이드'}><h2>{panel==='tasks'?'저장한 개선 과제':'이용 가이드'}</h2>{panel==='tasks'?<><ul>{saved.map(value=><li key={value}>{value.replace('|',' · ')}</li>)}</ul>{!saved.length&&<p>아직 저장한 개선 과제가 없습니다.</p>}<p>이 과제 목록은 현재 브라우저에만 저장됩니다.</p></>:<p>운영 항목과 세부 문제를 선택해 실제 후기 근거를 확인하세요.</p>}<button onClick={()=>{dialog.current.close();setPanel(null)}}>확인</button></dialog>
+    <dialog ref={dialog} className="analysis-top-dialog" onClose={()=>setPanel(null)} onCancel={event=>{event.preventDefault();dialog.current.close();setPanel(null)}} aria-label={panel==='tasks'?'저장한 개선 과제':'축제 분석 도움말'}><h2>{panel==='tasks'?'저장한 개선 과제':'축제 분석 도움말'}</h2>{panel==='tasks'?<><ul>{saved.map(value=><li key={value}>{value.replace('|',' · ')}</li>)}</ul>{!saved.length&&<p>아직 저장한 개선 과제가 없습니다.</p>}<p>이 과제 목록은 현재 브라우저에만 저장됩니다.</p></>:<AnalysisHelp />}<button onClick={()=>{dialog.current.close();setPanel(null)}}>확인</button></dialog>
   </div>
 }

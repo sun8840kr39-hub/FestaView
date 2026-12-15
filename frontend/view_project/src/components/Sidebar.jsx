@@ -1,3 +1,4 @@
+import AccountMenu from './AccountMenu'
 import { useAnalysisCriteria } from './AnalysisCriteria'
 import { useNavigate } from 'react-router'
 import AppLink from '../utils/AppLink'
@@ -18,7 +19,6 @@ const Sidebar = ({ collapsed, onToggle, activeScreen = 'analysis' }) => {
   const openCriteria = useAnalysisCriteria()
   const { requestWorkspace } = useWorkspaceAccess()
   const { user, status } = useAuth()
-  const displayName = user?.name?.trim() || '사용자'
   return (
   <aside id="workspace-sidebar" className="sidebar" aria-label="주 메뉴">
     <div className="sidebar-brand">
@@ -41,10 +41,7 @@ const Sidebar = ({ collapsed, onToggle, activeScreen = 'analysis' }) => {
         <button type="button" className="menu-button" onClick={() => navigate('/#usage-guide')} aria-label="이용 가이드" title={collapsed ? '이용 가이드' : undefined}><NavIcon name="guide" /><span className="sidebar-label">이용 가이드</span></button>
         {!user && status !== 'checking' && <div className="sidebar-demo sidebar-label"><p>데모 워크스페이스</p><p>가상 축제 데이터로<br />분석부터 과제 저장까지 경험하세요.</p></div>}
         {user || status === 'checking'
-          ? <div className="sidebar-account" aria-live="polite">
-              <span className="account-avatar" title={user ? displayName : '로그인 확인 중'}>{user ? Array.from(displayName)[0] : '…'}</span>
-              <div className="sidebar-label"><strong>{user ? `${displayName}님` : '로그인 확인 중'}</strong><small>{user ? user.org_name || '로그인 계정' : '잠시만 기다려 주세요.'}</small></div>
-            </div>
+          ? (user ? <AccountMenu sidebar /> : <div className="sidebar-account" role="status">로그인 확인 중</div>)
           : <button type="button" className="sidebar-account sidebar-account-guest" onClick={() => navigate(authUrl('login'))} aria-label="로그인하고 작업 저장하기" title={collapsed ? '로그인' : undefined}>
               <span className="account-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg></span>
               <span className="sidebar-label"><strong>로그인하고 작업 저장하기</strong><small>과제를 계정에 보관합니다.</small></span>

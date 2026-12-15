@@ -1,3 +1,4 @@
+import ReviewPageStatus from './ReviewPageStatus'
 import useRetainedQuery from '../services/useRetainedQuery'
 import { getApi } from '../services/api'
 import { enrichReviewHighlights } from '../services/reviewHighlights'
@@ -64,14 +65,14 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
   const currentKey = current ? keyOf(current) : null
   const currentTopic = p.topics.find(item => item.name === current?.topicName)
   const isSaved = currentKey !== null && saved.includes(currentKey)
-  const guestEvidence = useRetainedQuery(!user && festival_id && current?.category_id ? JSON.stringify([festival_id,current.category_id,current.tag_id,channel]) : null, async signal => {
+  const guestEvidence = useRetainedQuery((!user || isFreePlan(user)) && festival_id && current?.category_id ? JSON.stringify([festival_id,current.category_id,current.tag_id,channel,user?.user_id,user?.plan_type]) : null, async signal => {
     const params=new URLSearchParams({category_id:current.category_id,tag_id:current.tag_id || 'none',sentiment:'부정',limit:'10'})
     if(channel!=='전체')params.set('source',channel)
     const result=await getApi(`/festivals/${encodeURIComponent(festival_id)}/reviews?${params}`,signal)
     return {...result,data:await enrichReviewHighlights(result.data,signal)}
   })
   const guestRows = guestEvidence.data?.data.map(row=>({...row,sourceId:row.review_id,date:row.created_at})) || []
-  const reviews = [...(!user && current?.category_id ? guestRows : current?.reviews || [])].filter(review => channel === '전체' || review.source === channel).map((review, rank) => ({ ...review, rank })).sort((a, b) => sort === 'recent' ? String(b.date).localeCompare(String(a.date)) : evidenceRank(a) - evidenceRank(b) || a.rank - b.rank).slice(0, user ? undefined : 10)
+  const reviews = [...((!user || isFreePlan(user)) && current?.category_id ? guestRows : current?.reviews || [])].filter(review => channel === '전체' || review.source === channel).map((review, rank) => ({ ...review, rank })).sort((a, b) => sort === 'recent' ? String(b.date).localeCompare(String(a.date)) : evidenceRank(a) - evidenceRank(b) || a.rank - b.rank).slice(0, user && !isFreePlan(user) ? undefined : 10)
   const reviewPageSize = 3
   const reviewContext = JSON.stringify([currentKey, channel, sort])
   const reviewPageCount = Math.ceil(reviews.length / reviewPageSize)
@@ -183,10 +184,10 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
               </div>
               <aside className="evidence-panel" aria-label={p.evidenceTitle}>
                 <div className="evidence-heading"><div className="evidence-title-row"><h3>{p.evidenceTitle}</h3><span className="evidence-label">{icon('quote')}{p.evidenceBadge}</span></div><div className="selected-problem"><span className="category-label">{current?.topicName || ''}</span><strong>{current?.name || ''}</strong></div><p className="evidence-description">{current && format(p.evidenceDescriptionFormat, { topic: current.topicName, mentions: currentTopic?.mentionCount ?? '', negative: current.negativeCount })}</p></div>
-                <div className="evidence-toolbar"><p>{p.reviewCountLabel} <strong>{reviews.length}문장</strong>{reviews.length > 0 && <span> · {reviewPage}/{reviewPageCount} 페이지</span>}</p><select className="sort-select" aria-label="후기 정렬" value={sort} onChange={event => setSort(event.target.value)}><option value="relevance">{p.sortRelevanceLabel}</option><option value="recent">{p.sortRecentLabel}</option></select></div>
-                {!user&&guestEvidence.pending&&<p role="status" className="scr02-note">선택한 문제의 후기 근거를 불러오는 중입니다.</p>}
-                {!user&&guestEvidence.error&&<p role="alert" className="scr02-note">{guestEvidence.error} <button type="button" onClick={guestEvidence.reload}>다시 시도</button></p>}
-                <div className="review-list" aria-live="polite" inert={!user&&(guestEvidence.pending||!!guestEvidence.error)}><div className="review-group">{pageReviews.map(review => <article className="review" key={review.rank}>
+                <div className="evidence-toolbar"><ReviewPageStatus total={(!user || isFreePlan(user)) ? (guestEvidence.data?.total ?? reviews.length) : reviews.length} page={reviewPage} pageSize={reviewPageSize} shown={pageReviews.length} limited={!user || isFreePlan(user)} /><select className="sort-select" aria-label="후기 정렬" value={sort} onChange={event => setSort(event.target.value)}><option value="relevance">{p.sortRelevanceLabel}</option><option value="recent">{p.sortRecentLabel}</option></select></div>
+                {(!user || isFreePlan(user))&&guestEvidence.pending&&<p role="status" className="scr02-note">선택한 문제의 후기 근거를 불러오는 중입니다.</p>}
+                {(!user || isFreePlan(user))&&guestEvidence.error&&<p role="alert" className="scr02-note">{guestEvidence.error} <button type="button" onClick={guestEvidence.reload}>다시 시도</button></p>}
+                <div className="review-list" aria-live="polite" inert={(!user || isFreePlan(user))&&(guestEvidence.pending||!!guestEvidence.error)}><div className="review-group">{pageReviews.map(review => <article className="review" key={review.rank}>
                   <div className="review-meta"><div className="source">{review.source}<span className="source-id">{review.sourceId}</span></div>{needsLabelCheck(review) ? <span className="sentiment sentiment-check" title="저장된 분류는 부정이지만 문맥 분석에서는 부정 표현이 확인되지 않았습니다.">분류 확인 필요</span> : <span className="sentiment">{p.negativeBadgeLabel}</span>}</div>
                   <blockquote><ReviewHighlight highlights={review.highlights} text={review.content ?? `${review.textBefore || ''}${review.highlight || ''}${review.textAfter || ''}`} /></blockquote>
                   <div className="review-footer"><span>{review.date}</span><CopyCitation review={review} />{originalUrl(review.link) && <AppLink className="review-original" href={originalUrl(review.link)} target="_blank" rel="noopener noreferrer">{p.originalLabel}{icon('external')}</AppLink>}</div>

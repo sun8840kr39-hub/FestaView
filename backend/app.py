@@ -220,7 +220,8 @@ def list_reviews():
         return jsonify({"ok": False, "error": "limit/offset은 숫자여야 합니다"}), 400
 
     auth_user_id = _optional_auth_user_id()
-    if auth_user_id is None:
+    review_limited = _review_access_limited(auth_user_id)
+    if review_limited:
         limit = min(limit, GUEST_REVIEW_LIMIT)
         offset = 0
 
@@ -247,6 +248,8 @@ def list_reviews():
         "ok": True,
         "authenticated": auth_user_id is not None,
         "guest_limited": auth_user_id is None and total > GUEST_REVIEW_LIMIT,
+        "review_limited": review_limited,
+        "accessible_total": min(total, GUEST_REVIEW_LIMIT) if review_limited else total,
         "total": total,
         "limit": limit,
         "offset": offset,
@@ -404,7 +407,8 @@ def festival_reviews(festival_id):
         return jsonify({"ok": False, "error": "limit/offset은 숫자여야 합니다"}), 400
 
     auth_user_id = _optional_auth_user_id()
-    if auth_user_id is None:
+    review_limited = _review_access_limited(auth_user_id)
+    if review_limited:
         limit = min(limit, GUEST_REVIEW_LIMIT)
         offset = 0
 
@@ -456,6 +460,8 @@ def festival_reviews(festival_id):
         "ok": True,
         "authenticated": auth_user_id is not None,
         "guest_limited": auth_user_id is None and total > GUEST_REVIEW_LIMIT,
+        "review_limited": review_limited,
+        "accessible_total": min(total, GUEST_REVIEW_LIMIT) if review_limited else total,
         "festival": festival,
         "filters": {"category_id": category_id, "sentiment": sentiment, "source": source},
         "available_sources": sources,
@@ -511,6 +517,16 @@ def _public_user(row):
     if row.get("created_at") is not None and not isinstance(row["created_at"], str):
         row["created_at"] = row["created_at"].strftime("%Y-%m-%d %H:%M:%S")
     return row
+
+
+def _review_access_limited(user_id):
+    """후기 원문은 비로그인·무료·확인 불가 계정에서 조건별 첫 10건만 제공."""
+    if user_id is None:
+        return True
+    with get_cursor() as cur:
+        cur.execute("SELECT plan_type FROM users WHERE user_id = %s", (user_id,))
+        user = cur.fetchone()
+    return not user or str(user.get("plan_type") or "").upper() not in {"PROJECT", "PRO", "ENTERPRISE"}
 
 
 def _optional_auth_user_id():
@@ -1258,6 +1274,37 @@ def login():
                     "expires_in": TOKEN_MAX_AGE})
 
 
+@app.patch("/api/auth/me")
+@login_required
+def update_my_profile(auth_user_id):
+    """본인 이름과 소속만 수정. 권한·이메일 변경은 허용하지 않는다."""
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or not body or set(body) - {"name", "org_name"}:
+        return _bad("이름과 소속만 수정할 수 있습니다")
+    updates = {}
+    for field, limit in (("name", 50), ("org_name", 100)):
+        if field not in body:
+            continue
+        value = body[field]
+        if not isinstance(value, str):
+            return _bad("이름과 소속은 문자열로 입력해 주세요")
+        value = value.strip()
+        if field == "name" and not value:
+            return _bad("이름을 입력해 주세요")
+        if len(value) > limit:
+            return _bad(f"{'이름' if field == 'name' else '소속'}은 {limit}자 이하로 입력해 주세요")
+        updates[field] = value or None
+    with get_cursor(commit=True) as cur:
+        cur.execute("SELECT * FROM users WHERE user_id = %s", (auth_user_id,))
+        if not cur.fetchone():
+            return _bad("회원을 찾을 수 없습니다", 404)
+        columns = ", ".join(f"{field} = %s" for field in updates)
+        cur.execute(f"UPDATE users SET {columns} WHERE user_id = %s", (*updates.values(), auth_user_id))
+        cur.execute("SELECT * FROM users WHERE user_id = %s", (auth_user_id,))
+        user = cur.fetchone()
+    return jsonify({"ok": True, "user": _public_user(user)})
+
+
 @app.get("/api/auth/me")
 @login_required
 def me(auth_user_id):
@@ -1562,10 +1609,10 @@ from oauth import register_oauth
 register_oauth(app, get_cursor, _next_id, _public_user, _issue_token, TOKEN_MAX_AGE)
 
 from analytics import register_analytics
-register_analytics(app, get_cursor, _optional_auth_user_id, GUEST_REVIEW_LIMIT)
+register_analytics(app, get_cursor, _optional_auth_user_id, GUEST_REVIEW_LIMIT, _review_access_limited)
 
 from timing_global import register_global_timing
-register_global_timing(app, get_cursor, _optional_auth_user_id)
+register_global_timing(app, get_cursor, _optional_auth_user_id, _review_access_limited)
 
 
 if __name__ == "__main__":

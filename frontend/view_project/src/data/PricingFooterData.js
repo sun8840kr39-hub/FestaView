@@ -67,7 +67,7 @@ export default {
       "label": "정기 구독"
     },
     {
-      "label": "기업 도입"
+      "label": "기업 맞춤"
     }
   ],
   "eventCountLabel": "예상 행사 수",

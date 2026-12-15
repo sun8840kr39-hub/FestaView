@@ -339,7 +339,7 @@ def extract_highlights(text: str):
     return analyze_sentence(text)["highlights"]
 
 
-def register_analytics(app, get_cursor, optional_auth_user_id, guest_review_limit=10):
+def register_analytics(app, get_cursor, optional_auth_user_id, guest_review_limit=10, review_access_limited=None):
     """app.py에 워드클라우드 집계 및 형광펜 분석 Blueprint를 등록한다."""
     bp = Blueprint("analytics", __name__)
 
@@ -463,7 +463,8 @@ def register_analytics(app, get_cursor, optional_auth_user_id, guest_review_limi
             return jsonify({"ok": False, "error": "limit/offset은 숫자여야 합니다"}), 400
 
         auth_user_id = optional_auth_user_id()
-        if auth_user_id is None:
+        review_limited = review_access_limited(auth_user_id) if review_access_limited else auth_user_id is None
+        if review_limited:
             limit = min(limit, guest_review_limit)
             offset = 0
 
@@ -500,6 +501,8 @@ def register_analytics(app, get_cursor, optional_auth_user_id, guest_review_limi
             "ok": True,
             "authenticated": auth_user_id is not None,
             "guest_limited": auth_user_id is None and total > guest_review_limit,
+            "review_limited": review_limited,
+            "accessible_total": min(total, guest_review_limit) if review_limited else total,
             "festival": festival,
             "term": term,
             "polarity": polarity,

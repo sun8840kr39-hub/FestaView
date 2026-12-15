@@ -44,3 +44,14 @@ export async function acceptSocialToken(token) {
   emit({ user: verified.user, status: 'authenticated' })
   return verified.user
 }
+
+export async function updateProfile(values) {
+  const token = readToken()
+  const userId = state.user?.user_id
+  if (!token || !userId) throw new Error('다시 로그인해 주세요.')
+  const data = await authRequest('me', { method: 'PATCH', token, body: { name: values.name.trim(), org_name: values.org_name.trim() } })
+  if (!data.user || data.user.user_id !== userId) throw new Error('저장 결과를 확인할 수 없습니다.')
+  if (readToken() !== token || state.user?.user_id !== userId) throw new Error('로그인 계정이 변경되었습니다. 다시 확인해 주세요.')
+  emit({ user: data.user, status: 'authenticated' })
+  return data.user
+}

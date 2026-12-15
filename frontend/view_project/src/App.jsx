@@ -1,9 +1,10 @@
+import AccountMenu, { AccountPage } from './components/AccountMenu'
 import WorkspacePage from './pages/WorkspacePage'
 import { useWorkspaceAccess } from './services/WorkspaceAccess'
 import { useLocation, useNavigate } from 'react-router'
 import HomeHeader from './components/HomeHeader'
 import AppLink from './utils/AppLink'
-import { initializeAuth, useAuth, logout } from './services/auth'
+import { initializeAuth, useAuth } from './services/auth'
 import React, { useEffect, useState } from 'react'
 import Sidebar from './components/Sidebar.jsx'
 import HomePage from './pages/HomePage.jsx'
@@ -48,7 +49,7 @@ return () => window.removeEventListener('keydown', handleKey)
   if (isWorkspace && status === 'checking') return <p role="status">로그인 정보를 확인하는 중입니다.</p>
   if (isWorkspace && !user) return <><HomeHeader /><HomePage /></>
   if (screen !== 'SCR_02' && !isWorkspace) {
-    return <><HomeHeader />{screen === 'SCR_08' ? <PricingPage /> : <HomePage />}</>
+    return <><HomeHeader />{screen === 'SCR_ACCOUNT' ? <AccountPage /> : screen === 'SCR_08' ? <PricingPage /> : <HomePage />}</>
   }
 
   return (
@@ -57,7 +58,7 @@ return () => window.removeEventListener('keydown', handleKey)
       <div className="workspace-shell">
         <header className="workspace-topbar">
           <div><AppLink href="/">홈</AppLink><span>{isWorkspace ? '내 축제 작업실' : '축제 분석'}</span></div>
-          <div><span className="workspace-demo">● 축제 운영 분석</span><button type="button" onClick={() => isWorkspace ? navigate('/#usage-guide') : openPanel('guide')}>ⓘ 도움말</button>{user ? <><span>{user.name}님</span><button type="button" onClick={logout}>로그아웃</button></> : <><button type="button" className="scr02-login" onClick={() => navigate(authUrl('login'))}>로그인</button><button type="button" className="scr02-signup" onClick={() => navigate(authUrl('signup'))}>회원가입</button></>}</div>
+          <div><span className="workspace-demo">● 축제 운영 분석</span><button type="button" onClick={() => isWorkspace ? navigate('/#usage-guide') : openPanel('guide')}>ⓘ 도움말</button>{user ? <AccountMenu /> : <><button type="button" className="scr02-login" onClick={() => navigate(authUrl('login'))}>로그인</button><button type="button" className="scr02-signup" onClick={() => navigate(authUrl('signup'))}>회원가입</button></>}</div>
         </header>
         <main id="main" className="main-content">{isWorkspace ? <WorkspacePage /> : <AnalysisPage openRequest={openRequest} />}</main>
       </div>

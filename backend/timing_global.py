@@ -2,7 +2,7 @@
 from flask import request, jsonify
 from analytics import TIMING_CONTEXT_GROUPS, _sentiment_stats, analyze_sentence
 
-def register_global_timing(app, get_cursor, optional_user):
+def register_global_timing(app, get_cursor, optional_user, review_access_limited=None):
     def load():
         category = request.args.get('category_id', '').strip()
         year = request.args.get('year', '').strip()
@@ -67,10 +67,13 @@ def register_global_timing(app, get_cursor, optional_user):
             rows=[r for r in rows if match(r,kind,value)]
         except ValueError as e:
             return jsonify(ok=False,error=str(e)),400
-        authenticated=optional_user() is not None
-        if not authenticated: offset=0
+        user_id=optional_user()
+        authenticated=user_id is not None
+        limited=review_access_limited(user_id) if review_access_limited else not authenticated
+        if limited: offset=0
         shown=[]
         for row in rows[offset:offset+10]:
             row=dict(row); row['highlights']=analyze_sentence(row['content'] or '')['highlights']; shown.append(row)
         return jsonify(ok=True,total=len(rows),data=shown,offset=offset,limit=10,
-                       authenticated=authenticated,guest_limited=not authenticated and len(rows)>10)
+                       authenticated=authenticated,guest_limited=not authenticated and len(rows)>10,
+                       review_limited=limited,accessible_total=min(len(rows),10) if limited else len(rows))

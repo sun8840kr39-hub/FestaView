@@ -1,3 +1,4 @@
+import ReviewPageStatus from './ReviewPageStatus'
 import { isFreePlan } from '../services/planAccess'
 import useRetainedQuery from '../services/useRetainedQuery'
 import DataRefreshFrame from '../components/DataRefreshFrame'
@@ -36,11 +37,11 @@ export default function GlobalTimingEvidence({selection,onClose}) {
     <button className="timing-save-task" onClick={add} disabled={!result||saved||query.pending||!!error}>{saved?'✓ 담은 공통 기획 과제':'＋ 공통 기획 과제로 담기'}</button>
     <p role="status">{notice}</p>
     {error && !result?<p role="alert">{error}<button onClick={()=>query.reload()}>다시 시도</button></p>:!result?<p role="status">관련 후기를 불러오는 중입니다.</p>:<DataRefreshFrame pending={query.pending} error={error} onRetry={query.reload}>
-      <p aria-live="polite">전체 {result.total}문장 중 {result.data.length}문장 표시</p>
+      <ReviewPageStatus total={result.total} page={Math.floor((result.offset || 0) / 10) + 1} shown={result.data.length} limited={result.review_limited || !user || isFreePlan(user)} />
       {((!user&&result.guest_limited)||(isFreePlan(user)&&result.total>10))&&<div className="review-access-inline"><button type="button" onClick={()=>setInvitation(true)}>{user?'이용 범위 알아보기 →':'후기 더보기 →'}</button></div>}
       {result.data.map(row=><article className="scr02-panel-review" key={row.review_id}><header><span>{row.festival_name} · {row.source}</span><span className="scr02-risk">{row.sentiment}</span></header><blockquote><ReviewHighlight text={row.content} highlights={row.highlights}/></blockquote><footer>{row.created_at||'작성일 미상'} · {row.category_name} / {row.tag_name||'태그 미분류'} <CopyCitation review={row} /></footer></article>)}
       {!result.total&&<p>연결된 후기가 없습니다.</p>}
-      {result.authenticated&&result.total>10&&<nav className="evidence-pages" aria-label="전체 축제 근거 페이지"><button disabled={!page} onClick={()=>setPage(page-1)}>이전</button><span>{page+1} / {Math.ceil(result.total/10)}</span><button disabled={(page+1)*10>=result.total} onClick={()=>setPage(page+1)}>다음</button></nav>}
+      {result.authenticated&&!result.review_limited&&!isFreePlan(user)&&result.total>10&&<nav className="evidence-pages" aria-label="전체 축제 근거 페이지"><button disabled={!page} onClick={()=>setPage(page-1)}>이전</button><span>{page+1} / {Math.ceil(result.total/10)}</span><button disabled={(page+1)*10>=result.total} onClick={()=>setPage(page+1)}>다음</button></nav>}
 
     </DataRefreshFrame>}
     <p className="timing-footnote">이 과제는 여러 축제에서 찾은 기획 참고 자료입니다. 특정 축제의 확정된 문제나 프로젝트의 자동 초안 근거로 등록되지 않습니다.</p>

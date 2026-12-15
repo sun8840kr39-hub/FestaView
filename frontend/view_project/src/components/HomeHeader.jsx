@@ -1,6 +1,7 @@
+import AccountMenu from './AccountMenu'
 import { useLocation, useNavigate } from 'react-router'
 import AppLink from '../utils/AppLink'
-import { useAuth, logout } from '../services/auth'
+import { useAuth } from '../services/auth'
 import logo from '../assets/페스타뷰 로고.png'
 import { useEffect, useId, useRef, useState } from 'react'
 import defaults from '../data/homeHeaderData'
@@ -48,7 +49,7 @@ export default function HomeHeader({ data = defaults }) {
             <span className="brand-name">{data.brandName}</span>
           </AppLink>
           <nav className="desktop-nav" aria-label="주 내비게이션">{data.navItems.map(item => navLink(item, true))}</nav>
-          <div className="header-actions">{user && <><span className="header-user">{user.name}님</span><button type="button" className="auth-logout" onClick={logout}>로그아웃</button></>}
+          <div className="header-actions">{user && <AccountMenu />}
             {!user && status !== 'checking' && data.showLoginButton && <AppLink className="button button-quiet header-login" href={authUrl('login')} onClick={event => openAuth(event, 'login')}>{data.loginText}</AppLink>}
             {!user && status !== 'checking' && data.showSignupButton && <AppLink className="button button-primary" href={authUrl('signup')} onClick={event => openAuth(event, 'signup')}>{data.signupText}</AppLink>}
             <button type="button" className="menu-toggle" ref={toggle} aria-label={menuOpen ? '메뉴 닫기' : '메뉴 열기'} aria-expanded={menuOpen} aria-controls={menuId} onClick={() => setMenuOpen(value => !value)}>
