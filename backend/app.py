@@ -855,13 +855,27 @@ def _category_keywords(cur):
     return kw
 
 
+# 한 줄 안에서 항목을 더 나누는 기준
+#  - 공백 뒤에 오는 번호 항목: "… 배차한다. 2. 대기 동선" / "… 3) 먹거리"
+#  - 문장 끝: "~다." "~요." "~함." "~음." 뒤에 공백이 오는 곳
+_SEGMENT_SPLIT = re.compile(
+    r"(?<=\S)\s+(?=(?:\d{1,2}[.)]|[ⅠⅡⅢⅣⅤ]+\.|제\s*\d+\s*[장조])\s)"
+    r"|(?<=[다요함음]\.)\s+"
+)
+
+
+def _split_segments(line):
+    """직접 입력처럼 한 문단에 여러 항목이 이어진 경우를 번호·문장 끝 기준으로 나눈다."""
+    return [seg for seg in _SEGMENT_SPLIT.split(line) if seg and seg.strip()]
+
+
 def _classify_text(text, keywords):
     """문서 텍스트를 줄 단위로 나눠 4대 항목별로 묶는다.
     1) 줄에 CAT_ 코드가 있으면 그 항목(여러 개면 모두)
     2) '3. 체험 부스 및 대기 동선 관리 (CAT_WAIT / CAT_BOOTH)' 같은 제목 줄의 코드는 다음 제목 전까지 아래 줄의 후보로 사용
     3) 그 밖에는 키워드가 가장 많이 맞는 항목 1개 (0개면 버림)"""
     groups, scope = {}, []
-    for line in (l.strip(" -•·\t") for l in text.splitlines()):
+    for line in (seg.strip(" -•·\t") for l in text.splitlines() for seg in _split_segments(l)):
         if len(line) < 5:
             continue
         codes = [c for c in re.findall(r"CAT_[A-Z]+", line) if c in keywords]
