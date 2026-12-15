@@ -1,135 +1,134 @@
 {
+  "lexicon_version": "KNU-5pt-v1.4",
+  "synced_at": "2026-12-15",
   "lexicon_size": {
-    "base_terms": 68,
-    "double_neg_rules": 8,
-    "neutral_guide_rules": 14,
-    "total_rules": 90
+    "base_terms": 99,
+    "double_neg_rules": 11,
+    "neutral_guide_rules": 22,
+    "total_rules": 132
   },
   "merged_raw_posts": 117,
   "filtered_promo_or_news_posts": 17,
   "clean_review_posts": 100,
   "clean_rate_pct": 85.5,
-  "posts_by_channel": {
-    "naver_blog": 47,
-    "naver_cafe": 27,
-    "kakao_map": 16,
-    "naver_map": 10
-  },
   "overall": {
-    "total": 314,
-    "negative": 128,
-    "negative_pct": 40.8,
-    "avg_sentiment_score": 0.37,
-    "display": "전체 314건 중 부정 128건 (40.8%)"
+    "total": 237,
+    "positive": 187,
+    "negative": 50,
+    "positive_pct": 78.9,
+    "negative_pct": 21.1,
+    "avg_sentiment_score": 0.91,
+    "display": "전체 237건 중 부정 50건 (21.1%)"
   },
   "level_distribution": {
     "약한 긍정": 112,
-    "약한 부정": 90,
-    "강한 긍정": 74,
-    "강한 부정": 38
+    "강한 긍정": 75,
+    "약한 부정": 30,
+    "강한 부정": 20
   },
   "by_category": {
     "주차": {
-      "total": 30,
-      "negative": 12,
-      "negative_pct": 40.0,
-      "avg_sentiment_score": 0.17,
-      "display": "전체 30건 중 부정 12건 (40.0%)"
+      "total": 25,
+      "positive": 17,
+      "negative": 8,
+      "positive_pct": 68.0,
+      "negative_pct": 32.0,
+      "avg_sentiment_score": 0.36,
+      "display": "전체 25건 중 부정 8건 (32.0%)"
     },
     "대기 줄": {
-      "total": 58,
-      "negative": 40,
-      "negative_pct": 69.0,
-      "avg_sentiment_score": -0.33,
-      "display": "전체 58건 중 부정 40건 (69.0%)"
+      "total": 30,
+      "positive": 19,
+      "negative": 11,
+      "positive_pct": 63.3,
+      "negative_pct": 36.7,
+      "avg_sentiment_score": 0.47,
+      "display": "전체 30건 중 부정 11건 (36.7%)"
     },
     "먹거리": {
-      "total": 130,
-      "negative": 42,
-      "negative_pct": 32.3,
-      "avg_sentiment_score": 0.56,
-      "display": "전체 130건 중 부정 42건 (32.3%)"
+      "total": 107,
+      "positive": 90,
+      "negative": 17,
+      "positive_pct": 84.1,
+      "negative_pct": 15.9,
+      "avg_sentiment_score": 1.03,
+      "display": "전체 107건 중 부정 17건 (15.9%)"
     },
     "부스": {
-      "total": 96,
-      "negative": 34,
-      "negative_pct": 35.4,
-      "avg_sentiment_score": 0.6,
-      "display": "전체 96건 중 부정 34건 (35.4%)"
+      "total": 75,
+      "positive": 61,
+      "negative": 14,
+      "positive_pct": 81.3,
+      "negative_pct": 18.7,
+      "avg_sentiment_score": 1.11,
+      "display": "전체 75건 중 부정 14건 (18.7%)"
     }
   },
   "by_channel": {
     "kakao_map": {
-      "total": 6,
-      "negative": 5,
-      "negative_pct": 83.3,
+      "total": 1,
+      "positive": 0,
+      "negative": 1,
+      "positive_pct": 0.0,
+      "negative_pct": 100.0,
       "avg_sentiment_score": -1.0,
-      "display": "전체 6건 중 부정 5건 (83.3%)"
+      "display": "전체 1건 중 부정 1건 (100.0%)"
     },
     "naver_blog": {
-      "total": 293,
-      "negative": 119,
-      "negative_pct": 40.6,
-      "avg_sentiment_score": 0.4,
-      "display": "전체 293건 중 부정 119건 (40.6%)"
+      "total": 223,
+      "positive": 178,
+      "negative": 45,
+      "positive_pct": 79.8,
+      "negative_pct": 20.2,
+      "avg_sentiment_score": 0.96,
+      "display": "전체 223건 중 부정 45건 (20.2%)"
     },
     "naver_cafe": {
       "total": 6,
+      "positive": 6,
       "negative": 0,
+      "positive_pct": 100.0,
       "negative_pct": 0.0,
       "avg_sentiment_score": 1.0,
       "display": "전체 6건 중 부정 0건 (0.0%)"
     },
     "naver_map": {
-      "total": 9,
+      "total": 7,
+      "positive": 3,
       "negative": 4,
-      "negative_pct": 44.4,
-      "avg_sentiment_score": 0.0,
-      "display": "전체 9건 중 부정 4건 (44.4%)"
+      "positive_pct": 42.9,
+      "negative_pct": 57.1,
+      "avg_sentiment_score": -0.57,
+      "display": "전체 7건 중 부정 4건 (57.1%)"
     }
   },
   "by_festival": {
-    "경천섬공원": {
-      "total": 4,
-      "negative": 4,
-      "negative_pct": 100.0,
-      "avg_sentiment_score": -1.5,
-      "display": "전체 4건 중 부정 4건 (100.0%)"
-    },
     "상주곶감축제": {
-      "total": 229,
-      "negative": 98,
-      "negative_pct": 42.8,
-      "avg_sentiment_score": 0.36,
-      "display": "전체 229건 중 부정 98건 (42.8%)"
-    },
-    "상주곶감축제(태평성대경상감영공원)": {
-      "total": 8,
-      "negative": 5,
-      "negative_pct": 62.5,
-      "avg_sentiment_score": -0.62,
-      "display": "전체 8건 중 부정 5건 (62.5%)"
-    },
-    "상주세계모자페스티벌": {
-      "total": 25,
-      "negative": 10,
-      "negative_pct": 40.0,
-      "avg_sentiment_score": 0.36,
-      "display": "전체 25건 중 부정 10건 (40.0%)"
+      "total": 178,
+      "positive": 138,
+      "negative": 40,
+      "positive_pct": 77.5,
+      "negative_pct": 22.5,
+      "avg_sentiment_score": 0.91,
+      "display": "전체 178건 중 부정 40건 (22.5%)"
     },
     "상주이야기축제": {
-      "total": 45,
-      "negative": 11,
-      "negative_pct": 24.4,
-      "avg_sentiment_score": 0.71,
-      "display": "전체 45건 중 부정 11건 (24.4%)"
+      "total": 38,
+      "positive": 34,
+      "negative": 4,
+      "positive_pct": 89.5,
+      "negative_pct": 10.5,
+      "avg_sentiment_score": 1.05,
+      "display": "전체 38건 중 부정 4건 (10.5%)"
     },
-    "태평성대경상감영공원": {
-      "total": 3,
-      "negative": 0,
-      "negative_pct": 0.0,
-      "avg_sentiment_score": 1.67,
-      "display": "전체 3건 중 부정 0건 (0.0%)"
+    "상주세계모자페스티벌": {
+      "total": 21,
+      "positive": 15,
+      "negative": 6,
+      "positive_pct": 71.4,
+      "negative_pct": 28.6,
+      "avg_sentiment_score": 0.67,
+      "display": "전체 21건 중 부정 6건 (28.6%)"
     }
   }
 }

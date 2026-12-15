@@ -1,49 +1,52 @@
 {
   "festival_id": "FST_REAL_DY_01",
   "festival_name": "담양대나무축제",
+  "lexicon_version": "KNU-5pt-v1.4",
+  "synced_at": "2026-12-15",
   "raw_posts": 244,
   "clean_posts": 230,
+  "neutral_excluded_count": 3209,
   "overall": {
-    "total": 915,
-    "positive": 692,
-    "negative": 223,
-    "positive_pct": 75.6,
-    "negative_pct": 24.4,
-    "avg_score": 0.8
+    "total": 769,
+    "positive": 693,
+    "negative": 76,
+    "positive_pct": 90.1,
+    "negative_pct": 9.9,
+    "avg_score": 1.21
   },
   "by_category": {
     "주차": {
-      "total": 155,
+      "total": 112,
       "positive": 84,
-      "negative": 71,
-      "positive_pct": 54.2,
-      "negative_pct": 45.8,
-      "avg_score": -0.03
+      "negative": 28,
+      "positive_pct": 75.0,
+      "negative_pct": 25.0,
+      "avg_score": 0.62
     },
     "대기 줄": {
-      "total": 110,
-      "positive": 48,
-      "negative": 62,
-      "positive_pct": 43.6,
-      "negative_pct": 56.4,
-      "avg_score": -0.02
+      "total": 58,
+      "positive": 49,
+      "negative": 9,
+      "positive_pct": 84.5,
+      "negative_pct": 15.5,
+      "avg_score": 1.05
     },
     "먹거리": {
-      "total": 226,
-      "positive": 201,
-      "negative": 25,
-      "positive_pct": 88.9,
-      "negative_pct": 11.1,
-      "avg_score": 1.15
+      "total": 212,
+      "positive": 202,
+      "negative": 10,
+      "positive_pct": 95.3,
+      "negative_pct": 4.7,
+      "avg_score": 1.32
     },
     "부스": {
-      "total": 424,
-      "positive": 359,
-      "negative": 65,
-      "positive_pct": 84.7,
-      "negative_pct": 15.3,
-      "avg_score": 1.12
+      "total": 387,
+      "positive": 358,
+      "negative": 29,
+      "positive_pct": 92.5,
+      "negative_pct": 7.5,
+      "avg_score": 1.34
     }
   },
-  "tagged_count": 727
+  "tagged_count": 736
 }
