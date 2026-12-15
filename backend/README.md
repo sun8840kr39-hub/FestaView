@@ -4,19 +4,20 @@
 
 ---
 
-## 최신 업데이트 요약 (2026-12-14)
+## 최신 업데이트 요약 (2026-12-15 최종 수치 확정)
 
-1. **감성 사전 정밀화(`KNU-5pt-v1.3`) & 실제 후기 재채점 (`17번 SQL`, `analytics.py`):**
-   - 오매칭 주범이던 단독 `기다리`·`오래`·`없어/없다` 제거 → `오래 기다`·`장시간 기다`·`자리 없`·`공간 없` 등 실제 불편 구문만 매칭 + 사전 안내형(`혼잡 예상`·`혼잡 가능성`) 예외 추가
-   - 중립 오매칭 `176건` 제외 및 부정→긍정 `7건` 교정 (`상주곶감` 대기 줄 `65.2% → 32.0%`, `담양` 대기 줄 `56.4% → 25.8%`, `담양` 전체 `805문장` · `analysis_runs` 중립 제외 `3,173건` 동기화)
+1. **감성 사전 최종 정밀화(`KNU-5pt-v1.4`, 132개 규칙) & 공용 DB 확정 (`17~19번 SQL`, `analytics.py`):**
+   - `v1.3 / v1.3.1` (`17~18번 SQL`): 과광범위 단독 어근(`기다리`·`오래`·`없어/없다`) 제거 및 실제 불만 구문(`할 수 없었`·`정신이 없`) 복원, 파이프라인·프론트 단일 사전 통합
+   - `v1.4` (`19번 SQL`): 부정 판정 문장 중 순수 팁·사전 안내(`꿀팁`·`방문 팁`·`오전 방문 추천`·`주차 정보` 등) `42건` 중립 제외(실제 방문 경험 불만 가드 적용) + 이중부정(`불편함 없`·`정체 없`) `3건` 긍정 보정
+   - **최종 확정 수치:** 전체 8개 축제 `1,366건`(실제 4곳 `1,006건` · 데모 `360건`) / 담양 `769문장`(긍정 `693` · 부정 `76` · **`9.9%`**, 주차 `25.0%` · 대기 줄 `15.5%` · 부스 `7.5%` · 먹거리 `4.7%`, `analysis_runs` 중립 제외 `3,209건` 동기화) / 상주곶감 `178건`(`22.5%`) · 상주이야기 `38건`(`10.5%`) · 상주세계모자 `21건`(`28.6%`)
 2. **4종 로그인 실검증 완료 (`oauth.py` · `15번 SQL`):**
    - 이메일(`Festa2026!`) + **카카오(`USER_0007`) · 네이버(`USER_0008`) · 구글(`USER_0009`) OAuth 2.0** 학원 공용 DB 실로그인·토큰 발급 검증 완료
-3. **10테이블 · 94컬럼 전 컬럼 `COMMENT` 100% 일치 (`10~16 SQL`):**
-   - 작업실 권한(`401/403`) · `official_docs.project_id` 문서 격리 · 초안 편집/복원(`10번 SQL`), 가상 4채널 분산(`11번 SQL`), 담양 전체 분석(`12번 SQL`), 태그/날짜 `NULL` 검수(`13번 SQL`), `analysis_runs` & `reviews` 분석 컬럼(`14번 SQL`), 전 컬럼 `COMMENT` 반영(`16번 SQL`) 완료
+3. **10테이블 · 94컬럼 전 컬럼 `COMMENT` 100% 일치 (`10~19 SQL`):**
+   - 작업실 권한(`401/403`) · `official_docs.project_id` 문서 격리 · 초안 편집/복원(`10번 SQL`), 가상 4채널 분산(`11번 SQL`), 담양 전체 분석(`12번 SQL`), 태그/날짜 `NULL` 검수(`13번 SQL`), `analysis_runs` & `reviews` 분석 컬럼(`14번 SQL`), 전 컬럼 `COMMENT` 반영(`16번 SQL`), 감성 정밀화(`17~19번 SQL`) 완료
 4. **분석 화면 고도화 API (`analytics.py`, `API_SPEC v1.5`):**
    - JS UTF-16 형광펜(`highlights`) · 워드클라우드(`/terms`, `/terms/reviews`) · 개최일 대조/시기(`/timing`) · 4계절 감성 비교(`/analytics/seasons`) 구현
-5. **단위 테스트 `24 / 24` 통과 & 풀스택 E2E 검증 완료 (`tests/`):**
-   - `test_auth_scope_restore.py`(5) · `test_oauth.py`(6) · `test_analytics.py`(7, v1.3 오매칭·개최시기·4계절 포함) · `test_selected_evidence.py`(6) 전체 통과
+5. **단위 테스트 `27 / 27` 통과 & 풀스택 E2E 검증 완료 (`tests/`):**
+   - `test_auth_scope_restore.py`(6) · `test_oauth.py`(6) · `test_analytics.py`(9, v1.4 팁예외·오매칭·개최시기·4계절 포함) · `test_selected_evidence.py`(6) 전체 통과
 
 ---
 
@@ -28,9 +29,9 @@
 | `oauth.py` | 구글 · 카카오 · 네이버 OAuth 2.0 소셜 로그인 Blueprint |
 | `analytics.py` | JS UTF-16 형광펜 위치 계산 · 오매칭 방지 · 워드클라우드 표현별 집계 Blueprint |
 | `evidence_selection.py` | 선택 근거 기반 AI 초안 프롬프트 범위 검증 모듈 |
-| `01~17 *.sql` | MySQL 8.0 10테이블·94컬럼(전 컬럼 COMMENT) 스키마 · 상주/가상/담양 데이터 · `analysis_runs` · KNU v1.3 재채점(`17번 SQL`) |
-| `analysis/` | KNU 5단계 감성 사전(90규칙) · 상주/담양 파이프라인 · 100문장 검증셋 · 리포트 |
-| `tests/` | 단위 테스트 4종 (`24개` 테스트 케이스) |
+| `01~19 *.sql` | MySQL 8.0 10테이블·94컬럼(전 컬럼 COMMENT) 스키마 · 상주/가상/담양 데이터 · `analysis_runs` · KNU v1.4 확정(`17~19번 SQL`) |
+| `analysis/` | KNU 5단계 감성 사전(`v1.4` 132규칙) · 상주/담양 파이프라인 · 100문장 검증셋 · 리포트 |
+| `tests/` | 단위 테스트 4종 (`27개` 테스트 케이스) |
 | `API_SPEC.md` | 프론트엔드 연동용 REST API 명세서 (`v1.5`) |
 
 ---
@@ -45,7 +46,7 @@
    ```
 3. **`2_서버실행.bat`** 더블클릭 → Flask 서버(`http://127.0.0.1:5000`) 실행 *(시연 중 검은 창 유지)*
 
-> ⚠️ **주의:** 학원 공용 DB에는 `01~17 SQL`이 **이미 전부 반영**되어 있습니다. 공용 DB 연결 상태에서는 **`1_패키지설치_및_DB구축.bat` 및 `01_create_tables.sql`을 절대 실행하지 마세요!** *(테이블이 초기화됩니다)*
+> ⚠️ **주의:** 학원 공용 DB에는 `01~19 SQL`이 **이미 전부 반영**되어 있습니다. 공용 DB 연결 상태에서는 **`1_패키지설치_및_DB구축.bat` 및 `01_create_tables.sql`을 절대 실행하지 마세요!** *(테이블이 초기화됩니다)*
 
 ### 방법 B. 내 PC 로컬 MySQL로 실행
 1. `.env`에 로컬 MySQL 정보(`DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_USER=root`, `DB_PASSWORD=본인비번`, `DB_NAME=festival_review`) 입력
@@ -58,21 +59,21 @@
 
 ## 자동 테스트 & 브라우저 10초 검증
 
-### 1. 백엔드 전체 단위 테스트 (`24 / 24` 통과)
+### 1. 백엔드 전체 단위 테스트 (`27 / 27` 통과)
 ```bat
 python -m unittest discover -s tests -v
 ```
-- `test_auth_scope_restore.py` (5) — 비로그인 `401` · 타인 `403` 차단 · 프로젝트 문서 격리 · 편집본 재접속 복원 · 비로그인 10건 제한
+- `test_auth_scope_restore.py` (6) — 비로그인 `401` · 타인 `403` 차단 · 프로젝트 문서 격리 · 편집본 재접속 복원 · 비로그인/무료 10건 제한
 - `test_oauth.py` (6) — 구글·카카오·네이버 OAuth 2.0 로그인·콜백·CSRF `state`·프론트 `#token` 리다이렉트
-- `test_analytics.py` (7) — 오매칭 차단(`~별로` 등) · JS UTF-16 이모지 인덱스 · 이중부정 분리 · 워드클라우드 · 개최시기·4계절 분석
+- `test_analytics.py` (9) — 오매칭 차단(`~별로` 등) · JS UTF-16 이모지 인덱스 · 이중부정 분리 · v1.4 팁·사전안내 중립예외(실제 불만 가드) · 워드클라우드 · 개최시기·4계절 분석
 - `test_selected_evidence.py` (6) — 선택 근거 필터링 · 입력 검증 · 레거시 호환성
 
 ### 2. 브라우저 공개 API 동작 확인
 | 순서 | 주소 | 정상 확인 포인트 |
 |---|---|---|
-| ① | http://127.0.0.1:5000/api/health | `"ok": true`, `festivals: 8`, `reviews: 1406`, 공용 DB 연결 확인 |
-| ② | http://127.0.0.1:5000/api/festivals/FST_REAL_01/summary | 상주곶감축제 4대 항목별 긍정·부정 비율 (`v1.3` 반영) |
-| ③ | http://127.0.0.1:5000/api/festivals/FST_REAL_DY_01/summary | 담양대나무축제 805문장 4대 항목별 비율 + `analysis_runs` 중립 제외 `3,173건` |
+| ① | http://127.0.0.1:5000/api/health | `"ok": true`, `festivals: 8`, `reviews: 1366`, 공용 DB 연결 확인 |
+| ② | http://127.0.0.1:5000/api/festivals/FST_REAL_01/summary | 상주곶감축제 178문장 4대 항목별 긍정·부정 비율 (`v1.4` 확정) |
+| ③ | http://127.0.0.1:5000/api/festivals/FST_REAL_DY_01/summary | 담양대나무축제 769문장(부정 9.9%) 4대 항목별 비율 + `analysis_runs` 중립 제외 `3,209건` |
 | ④ | http://127.0.0.1:5000/api/festivals/FST_REAL_01/terms | 워드클라우드 감성 표현별 문장 수 · `review_ids` 집계 |
 | ⑤ | http://127.0.0.1:5000/api/auth/oauth/providers | 구글 · 카카오 · 네이버 OAuth 활성화 상태 및 콜백 URL |
 
@@ -82,9 +83,9 @@ python -m unittest discover -s tests -v
 ---
 
 ## 감성 분석 근거 · 검증 파일 (`analysis/`)
-- `festival_sentiment_lexicon.csv` — KNU 5단계 축제 도메인 감성 사전 90개 규칙 (`+2 / +1 / 0 / -1 / -2` + 이중부정·안내예외)
-- `run_sangju_merged_pipeline.py` / `sangju_merged_analysis_summary.json` — 상주 314문장 감성 분석 파이프라인 및 집계
-- `run_damyang_pipeline.py` / `damyang_analysis_sentences.csv` / `damyang_analysis_summary.json` — 담양 915문장(긍정+부정) 전체 분석 파이프라인 및 결과
+- `festival_sentiment_lexicon.csv` — KNU 5단계 축제 도메인 감성 사전 `KNU-5pt-v1.4` 132개 규칙 (`+2 / +1 / 0 / -1 / -2` + 이중부정·안내예외)
+- `run_sangju_merged_pipeline.py` / `sangju_merged_analysis_summary.json` — 상주 감성 분석 파이프라인 (`analytics.py` 단일 사전 공유, 공용 DB 확정 237문장)
+- `run_damyang_pipeline.py` / `damyang_analysis_sentences.csv` / `damyang_analysis_summary.json` — 담양 전체 분석 파이프라인 (`analytics.py` 단일 사전 공유, 공용 DB 확정 769문장 · 부정 9.9%)
 - `validation_100_sentences.csv` — 4대 항목별 25문장(총 100문장) 층화 검증셋 (이진 정확도 `83.9%`, 부정 재현율 `100%`)
 - `damyang_bamboo_negative_painpoints_v2.csv` — 초기 담양 파일럿 데이터 (부정 148문장, 참고용)
 - `감성분석_분류근거_및_감성사전.md` / `감성분석_100문장_검증리포트.md` — 발표 · 멘토링 근거 보고서
