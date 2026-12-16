@@ -65,7 +65,8 @@
 - sentiment: `긍정`, `부정`
 - source(채널): `네이버 블로그`, `네이버 카페`, `네이버 지도`, `카카오맵`
 - stage: `등록`, `대조`, `초안`
-- review_status: `검토전`, `검토중`, `확정`
+- review_status: `작성 중`, `검토 요청`, `보완 요청`, `승인` (20번 SQL로 옛 값 `검토전→작성 중`, `검토중→검토 요청`, `확정→승인` 변환)
+- plan_type: `FREE`, `PRO`, `ENTERPRISE` (Pro 이용 방식은 `subscription_mode`: `SINGLE` 행사 단건 / `RECURRING` 정기)
 - festival_id: 가상 `FST_DEMO_01~04`, 실제(상주) `FST_REAL_01~03`
 
 ---
@@ -480,4 +481,21 @@ fetch(`${BASE}/api/auth/me`, { headers: { Authorization: `Bearer ${localStorage.
 ### 5. Pro 이용 방식 구분 (`users.subscription_mode`)
 - `POST /api/auth/login`, `POST /api/auth/signup`, `GET /api/auth/me`, OAuth 로그인의 `user` 객체에 `plan_type`과 함께 `subscription_mode` 필드를 항상 반환합니다.
 - 값: `"SINGLE"` (Pro · 행사 단건 이용) | `"RECURRING"` (Pro · 정기 이용) | `null` (Free / Enterprise 등 비-Pro)
-- 시연 계정 설정(`20번 SQL`): `USER_0001` (`PRO` · `SINGLE`), `USER_0002` (`PRO` · `RECURRING`)
+- 요금제 화면 구분(12/16 확정): Free / Pro·행사 단건(`PRO`+`SINGLE`) / Pro·정기(`PRO`+`RECURRING`) / Enterprise. 기존 `PROJECT` 값은 20번 SQL에서 `PRO`+`SINGLE`로 변환
+- 시연 계정 설정(`20번 SQL`): `USER_0003` 이솔바람 PD (`PRO` · `SINGLE`), `USER_0002` 박별빛 대리 (`PRO` · `RECURRING`). `USER_0001` 김한빛 주무관은 시연 메인 `ENTERPRISE` 계정으로 유지
+
+### 6. 기존 작업실 API에 역할 권한 연결 (`app.py`, 20번 SQL 적용 필요)
+- 기존 `/api/projects*` API의 권한 검사(`_get_owned_project`)가 "소유자만"에서 **역할 기반**으로 바뀌었습니다. 소유자는 항상 `admin`, 그 외는 `project_members.role`입니다. 참여자가 아니면 `403 "이 프로젝트에 접근 권한이 없습니다"`.
+
+| 기존 API | 필요 역할 | 비고 |
+|---|---|---|
+| `GET /api/projects` | 로그인 | 내가 만든 프로젝트 + **참여 중인 프로젝트**, 각 항목에 `my_role` |
+| `GET /api/projects/{id}` | `viewer` | 응답에 `my_role`, `permissions { can_view, can_edit, can_request_review, can_approve, can_manage_members }` |
+| `GET .../docs`, `GET .../compare`, `GET .../actions` | `viewer` | |
+| `PATCH /api/projects/{id}`, `POST .../duplicate`, `POST .../docs` | `editor` | 열람자 `403 "열람자(viewer)는 수정 권한이 없습니다"` |
+| `PATCH .../actions/{action_id}`, `DELETE .../actions/{action_id}`, `POST .../actions/generate` | `editor` | |
+| `DELETE /api/projects/{id}` | `admin` | 편집자 `403 "관리자(admin) 권한이 필요합니다"` |
+
+- `PATCH .../actions/{action_id}`의 `review_status`는 이제 **`작성 중`(옛 값 `검토전`)만** 받습니다. `검토 요청`·`보완 요청`·`승인`(옛 값 `검토중`·`확정`)은 요청자·승인자·시각 기록과 관리자 승인 검사를 위해 `PATCH .../review-status`로만 바꿀 수 있고, 기존 PATCH로 보내면 `409`입니다. `작성 중`으로 되돌리면 `approved_by/at`은 비워집니다.
+- 초안 **재생성**(`POST .../actions/generate`에 `action_id` 포함) 직전 현재 초안을 `action_versions`에 자동 보관(`reason: regenerate_backup`)합니다.
+- 프로젝트 이름·단계 수정, 자료 등록, 과제 수정·삭제, 초안 생성·재생성은 `project_history`에 자동 기록됩니다.

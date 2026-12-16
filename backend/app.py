@@ -5,6 +5,7 @@
 """
 import json
 from evidence_selection import parse_evidence_selection, validate_evidence_rows
+from collaboration import get_project_role, record_project_history, snapshot_action_version
 import os
 import re
 import secrets
@@ -500,7 +501,17 @@ def _fmt_dt(rows, *cols):
 GUEST_REVIEW_LIMIT = 10
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ALLOWED_PROJECT_STAGES = {"등록", "대조", "초안"}
-ALLOWED_REVIEW_STATUSES = {"검토전", "검토중", "확정"}
+# 초안 검토 상태 (SQL 20 이후): 작성 중 → 검토 요청 → 보완 요청/승인
+REVIEW_STATUSES = ("작성 중", "검토 요청", "보완 요청", "승인")
+LEGACY_REVIEW_STATUS_MAP = {"검토전": "작성 중", "검토중": "검토 요청", "확정": "승인"}
+# 기존 PATCH /actions/<id>로 직접 바꿀 수 있는 값. 검토 요청·보완 요청·승인은
+# 요청자·승인자·시각과 역할 검사가 필요하므로 PATCH /actions/<id>/review-status만 사용한다.
+PATCHABLE_REVIEW_STATUSES = {"작성 중"}
+ROLE_RANK = {"viewer": 1, "editor": 2, "admin": 3}
+ROLE_DENIED_MSG = {
+    "editor": "열람자(viewer)는 수정 권한이 없습니다",
+    "admin": "관리자(admin) 권한이 필요합니다",
+}
 
 
 def _serializer():
@@ -561,8 +572,15 @@ def login_required(view):
     return wrapper
 
 
-def _get_owned_project(cur, project_id, auth_user_id, join_festival=False):
-    """프로젝트 존재 여부(404)와 소유권(403)을 동시에 검사한다."""
+def _is_missing_table(error):
+    """SQL 20(협업 테이블) 적용 전 DB에서 테이블이 없을 때(1146) 기존 동작을 유지하기 위한 판별."""
+    return isinstance(error, pymysql.err.ProgrammingError) and error.args and error.args[0] == 1146
+
+
+def _get_owned_project(cur, project_id, auth_user_id, join_festival=False, need="viewer"):
+    """프로젝트 존재(404) → 참여 여부(403) → 역할(403) 순서로 검사한다.
+    need: 'viewer'(조회) | 'editor'(수정·삭제) | 'admin'(프로젝트 삭제 등).
+    소유자는 항상 admin, 그 외는 project_members.role. 성공 시 project['my_role']에 역할을 담는다."""
     if join_festival:
         cur.execute(
             """SELECT p.project_id, p.user_id, p.festival_id, p.title, p.stage, p.doc_count, p.updated_at,
@@ -579,9 +597,51 @@ def _get_owned_project(cur, project_id, auth_user_id, join_festival=False):
     project = cur.fetchone()
     if not project:
         return None, _bad(f"프로젝트를 찾을 수 없습니다: {project_id}", 404)
-    if project.get("user_id") != auth_user_id:
-        return None, _bad("본인의 프로젝트만 접근할 수 있습니다", 403)
+    if project.get("user_id") == auth_user_id:
+        role = "admin"
+    else:
+        try:
+            _, role = get_project_role(cur, project_id, auth_user_id)
+        except pymysql.MySQLError as error:
+            if not _is_missing_table(error):
+                raise
+            role = None
+    if role not in ROLE_RANK:
+        return None, _bad("이 프로젝트에 접근 권한이 없습니다", 403)
+    if ROLE_RANK[role] < ROLE_RANK[need]:
+        return None, _bad(ROLE_DENIED_MSG[need], 403)
+    project["my_role"] = role
     return project, None
+
+
+def _project_permissions(role):
+    rank = ROLE_RANK.get(role, 0)
+    return {
+        "can_view": rank >= 1,
+        "can_edit": rank >= 2,
+        "can_request_review": rank >= 2,
+        "can_approve": rank >= 3,
+        "can_manage_members": rank >= 3,
+    }
+
+
+def _log_history(cur, project_id, actor_id, target_type, target_id, action_type, summary):
+    """project_history 기록. SQL 20 적용 전 DB(테이블 없음)에서는 조용히 건너뛴다."""
+    try:
+        record_project_history(cur, _next_id, project_id, actor_id, target_type, target_id, action_type, summary)
+    except pymysql.MySQLError as error:
+        if not _is_missing_table(error):
+            raise
+
+
+def _backup_action_version(cur, project_id, action_id, actor_id, reason):
+    """초안 덮어쓰기 직전 action_versions에 스냅샷. SQL 20 적용 전 DB에서는 건너뛴다."""
+    try:
+        return snapshot_action_version(cur, _next_id, project_id, action_id, actor_id, reason=reason)
+    except pymysql.MySQLError as error:
+        if not _is_missing_table(error):
+            raise
+        return None
 
 
 # ---------------- 1. GET /api/festivals (SCR_01 홈) ----------------
@@ -620,17 +680,31 @@ def list_projects(auth_user_id):
     req_uid = (request.args.get("user_id") or "").strip()
     if req_uid and req_uid != auth_user_id:
         return _bad("본인의 프로젝트 목록만 조회할 수 있습니다", 403)
-    sql = """
+    base = """
         SELECT p.project_id, p.user_id, p.festival_id, f.name AS festival_name, p.title, p.stage,
                p.doc_count, p.updated_at,
-               (SELECT COUNT(*) FROM actions a WHERE a.project_id = p.project_id) AS action_count
-        FROM projects p JOIN festivals f ON f.festival_id = p.festival_id
-        WHERE p.user_id = %s
+               (SELECT COUNT(*) FROM actions a WHERE a.project_id = p.project_id) AS action_count{role_col}
+        FROM projects p JOIN festivals f ON f.festival_id = p.festival_id{role_join}
+        WHERE p.user_id = %s{member_where}
         ORDER BY p.updated_at DESC, p.project_id DESC
     """
+    # 내가 만든 프로젝트 + 참여자로 추가된 프로젝트 (SQL 20 적용 전 DB는 내 프로젝트만)
+    member_sql = base.format(
+        role_col=", CASE WHEN p.user_id = %s THEN 'admin' ELSE pm.role END AS my_role",
+        role_join=" LEFT JOIN project_members pm ON pm.project_id = p.project_id AND pm.user_id = %s",
+        member_where=" OR pm.user_id IS NOT NULL",
+    )
     with get_cursor() as cur:
-        cur.execute(sql, (auth_user_id,))
+        try:
+            cur.execute(member_sql, (auth_user_id, auth_user_id, auth_user_id))
+        except pymysql.MySQLError as error:
+            if not _is_missing_table(error):
+                raise
+            cur.execute(base.format(role_col="", role_join="", member_where=""), (auth_user_id,))
         rows = _fmt_dt(cur.fetchall(), "updated_at")
+    for row in rows:
+        if not row.get("my_role"):
+            row["my_role"] = "admin" if row.get("user_id") == auth_user_id else None
     return jsonify({"ok": True, "count": len(rows), "data": rows})
 
 
@@ -681,6 +755,7 @@ def get_project_detail(project_id, auth_user_id):
         )
         project["private_doc_count"] = cur.fetchone()["n"]
         _fmt_dt([project], "updated_at")
+    project["permissions"] = _project_permissions(project.get("my_role"))
     return jsonify({"ok": True, "data": project})
 
 
@@ -707,11 +782,13 @@ def update_project(project_id, auth_user_id):
     if not updates:
         return _bad("수정할 필드(title 또는 stage)가 필요합니다")
     with get_cursor(commit=True) as cur:
-        _, err = _get_owned_project(cur, project_id, auth_user_id)
+        _, err = _get_owned_project(cur, project_id, auth_user_id, need="editor")
         if err:
             return err
         params.append(project_id)
         cur.execute(f"UPDATE projects SET {', '.join(updates)} WHERE project_id = %s", params)
+        _log_history(cur, project_id, auth_user_id, "project", project_id, "update",
+                     f"프로젝트 정보 수정: {', '.join(u.split(' = ')[0] for u in updates)}")
         cur.execute(
             "SELECT project_id, user_id, festival_id, title, stage, doc_count, updated_at FROM projects WHERE project_id = %s",
             (project_id,),
@@ -726,7 +803,7 @@ def duplicate_project(project_id, auth_user_id):
     """프로젝트 복제 (본인 소유만). 전용 문서(official_docs)와 연관 개선과제(actions)도 함께 복제한다."""
     body = request.get_json(silent=True) or {}
     with get_cursor(commit=True) as cur:
-        orig, err = _get_owned_project(cur, project_id, auth_user_id)
+        orig, err = _get_owned_project(cur, project_id, auth_user_id, need="editor")
         if err:
             return err
         new_title = (body.get("title") or f"{orig['title']} (복사본)").strip()[:200]
@@ -786,7 +863,7 @@ def duplicate_project(project_id, auth_user_id):
 def delete_project(project_id, auth_user_id):
     """프로젝트 삭제 (본인 소유만). 하위 actions와 프로젝트 전용 official_docs를 함께 정리한다."""
     with get_cursor(commit=True) as cur:
-        _, err = _get_owned_project(cur, project_id, auth_user_id)
+        _, err = _get_owned_project(cur, project_id, auth_user_id, need="admin")
         if err:
             return err
         cur.execute("DELETE FROM actions WHERE project_id = %s", (project_id,))
@@ -957,7 +1034,7 @@ def add_project_doc(project_id, auth_user_id):
         또는 {"title": "...", "year": 2026, "text": "자유 텍스트"}  -> 파일과 같은 방식으로 4대 항목 자동 분류
     결과: 4대 항목별로 official_docs(project_id=project_id)에 1행씩 저장."""
     with get_cursor(commit=True) as cur:
-        project, err = _get_owned_project(cur, project_id, auth_user_id)
+        project, err = _get_owned_project(cur, project_id, auth_user_id, need="editor")
         if err:
             return err
 
@@ -1020,6 +1097,8 @@ def add_project_doc(project_id, auth_user_id):
             saved.append({"doc_id": doc_id, "project_id": project_id, "category_id": it["category_id"],
                           "clause_summary": it["clause_summary"][:200], "page_ref": it["page_ref"]})
         cur.execute("UPDATE projects SET doc_count = doc_count + 1 WHERE project_id = %s", (project_id,))
+        _log_history(cur, project_id, auth_user_id, "doc", saved[0]["doc_id"] if saved else None, "create",
+                     f"공식문서 '{title[:80]}' 등록 (조항 {len(saved)}건)")
 
     return jsonify({
         "ok": True,
@@ -1172,11 +1251,21 @@ def update_project_action(project_id, action_id, auth_user_id):
         updates.append("include_in_draft = %s")
         params.append(1 if val else 0)
     if "review_status" in body:
-        status = (body.get("review_status") or "").strip()
-        if status not in ALLOWED_REVIEW_STATUSES:
-            return _bad("review_status는 '검토전', '검토중', '확정' 중 하나여야 합니다")
+        raw_status = (body.get("review_status") or "").strip()
+        status = LEGACY_REVIEW_STATUS_MAP.get(raw_status, raw_status)
+        if status not in REVIEW_STATUSES:
+            return _bad("review_status는 '작성 중', '검토 요청', '보완 요청', '승인' 중 하나여야 합니다")
+        if status not in PATCHABLE_REVIEW_STATUSES:
+            return _bad(
+                f"'{status}' 상태는 PATCH /api/projects/{project_id}/actions/{action_id}/review-status 로 변경해 주세요"
+                " (요청자·승인자·시각 기록, 승인은 관리자만)",
+                409,
+            )
         updates.append("review_status = %s")
         params.append(status)
+        # 작성 중으로 되돌리면 이전 승인 기록은 무효
+        updates.extend(["approved_by = %s", "approved_at = %s"])
+        params.extend([None, None])
     if "stage" in body:
         stage = (body.get("stage") or "").strip()
         if stage not in ALLOWED_PROJECT_STAGES:
@@ -1195,7 +1284,7 @@ def update_project_action(project_id, action_id, auth_user_id):
         return _bad("수정할 필드가 필요합니다(action_title, edited_draft, include_in_draft, review_status, stage, extra_check_needed)")
 
     with get_cursor(commit=True) as cur:
-        _, err = _get_owned_project(cur, project_id, auth_user_id)
+        _, err = _get_owned_project(cur, project_id, auth_user_id, need="editor")
         if err:
             return err
         cur.execute("SELECT action_id FROM actions WHERE action_id = %s AND project_id = %s", (action_id, project_id))
@@ -1204,6 +1293,9 @@ def update_project_action(project_id, action_id, auth_user_id):
         params.extend([action_id, project_id])
         cur.execute(f"UPDATE actions SET {', '.join(updates)} WHERE action_id = %s AND project_id = %s", params)
         cur.execute("UPDATE projects SET updated_at = CURRENT_TIMESTAMP WHERE project_id = %s", (project_id,))
+        changed = [u.split(" = ")[0] for u in updates if not u.startswith("approved_")]
+        _log_history(cur, project_id, auth_user_id, "draft", action_id, "update",
+                     f"개선과제 {action_id} 수정: {', '.join(changed)}")
         cur.execute(
             """SELECT action_id, project_id, doc_id, category_id, official_clause, review_finding,
                       action_title, ai_draft, edited_draft, extra_check_needed, evidence_review_ids,
@@ -1222,13 +1314,14 @@ def update_project_action(project_id, action_id, auth_user_id):
 def delete_project_action(project_id, action_id, auth_user_id):
     """개선과제 삭제 (본인 소유 프로젝트만)."""
     with get_cursor(commit=True) as cur:
-        _, err = _get_owned_project(cur, project_id, auth_user_id)
+        _, err = _get_owned_project(cur, project_id, auth_user_id, need="editor")
         if err:
             return err
         cur.execute("DELETE FROM actions WHERE action_id = %s AND project_id = %s", (action_id, project_id))
         if cur.rowcount == 0:
             return _bad(f"이 프로젝트의 개선과제가 아닙니다: {action_id}", 404)
         cur.execute("UPDATE projects SET updated_at = CURRENT_TIMESTAMP WHERE project_id = %s", (project_id,))
+        _log_history(cur, project_id, auth_user_id, "action", action_id, "delete", f"개선과제 {action_id} 삭제")
     return jsonify({"ok": True, "deleted_action_id": action_id, "project_id": project_id})
 
 
@@ -1550,7 +1643,7 @@ def generate_action(project_id, auth_user_id):
         return _bad("category_id는 필수입니다 (CAT_PARKING, CAT_WAIT, CAT_FOOD, CAT_BOOTH)")
 
     with get_cursor() as cur:  # 1) 자료 수집 (LLM 호출 동안 DB 연결을 잡아 두지 않음)
-        project, err = _get_owned_project(cur, project_id, auth_user_id, join_festival=True)
+        project, err = _get_owned_project(cur, project_id, auth_user_id, join_festival=True, need="editor")
         if err:
             return err
         if action_id:
@@ -1582,6 +1675,8 @@ def generate_action(project_id, auth_user_id):
     # 3) 저장 (신규 또는 재생성 덮어쓰기)
     with get_cursor(commit=True) as cur:
         if action_id:
+            # 재생성은 초안을 덮어쓰므로 직전 내용을 버전으로 보관 (요구사항: 재생성 전 버전 보관·복원)
+            backup = _backup_action_version(cur, project_id, action_id, auth_user_id, "regenerate_backup")
             cur.execute("""UPDATE actions SET category_id=%s, official_clause=%s, review_finding=%s, action_title=%s,
                            ai_draft=%s, extra_check_needed=%s, evidence_review_ids=%s, stage='초안'
                            WHERE action_id=%s""",
@@ -1596,6 +1691,11 @@ def generate_action(project_id, auth_user_id):
                          official_clause, draft.issue_evidence, draft.action_title[:200], ai_draft_text, extra_text,
                          ",".join(evidence_ids)[:500]))
         cur.execute("UPDATE projects SET stage = '초안' WHERE project_id = %s", (project_id,))
+        if body.get("action_id"):
+            note = f" (이전 초안 v{backup['version_no']} 보관)" if backup else ""
+            _log_history(cur, project_id, auth_user_id, "draft", action_id, "update", f"AI 초안 재생성{note}")
+        else:
+            _log_history(cur, project_id, auth_user_id, "action", action_id, "create", f"AI 초안 생성 ({category_id})")
 
     return jsonify({
         "ok": True,

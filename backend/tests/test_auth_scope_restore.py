@@ -16,7 +16,14 @@ class InMemoryDB:
         self.reset()
 
     def reset(self):
-        self.users = {"USER_A": {"plan_type": "ENTERPRISE"}, "USER_B": {"plan_type": "FREE"}}
+        self.users = {"USER_A": {"plan_type": "ENTERPRISE"}, "USER_B": {"plan_type": "FREE"},
+                      "USER_V": {"plan_type": "FREE"}, "USER_E": {"plan_type": "PRO"}}
+        # SQL 20 협업: PRJ_A에 열람자 USER_V, 편집자 USER_E 참여
+        self.project_members = [
+            {"project_id": "PRJ_A", "user_id": "USER_V", "role": "viewer"},
+            {"project_id": "PRJ_A", "user_id": "USER_E", "role": "editor"},
+        ]
+        self.history = []
         self.projects = {
             "PRJ_A": {
                 "project_id": "PRJ_A",
@@ -113,6 +120,36 @@ class FakeCursor:
         self.rows = []
         self.rowcount = 0
 
+        # SQL 20 협업 헬퍼 (collaboration.get_project_role / record_project_history / _next_id)
+        if s.startswith("SELECT project_id, user_id, title FROM projects WHERE project_id = %s"):
+            p = DB.projects.get(params[0])
+            self.rows = [{"project_id": p["project_id"], "user_id": p["user_id"], "title": p["title"]}] if p else []
+            return
+        if s.startswith("SELECT role FROM project_members WHERE project_id = %s AND user_id = %s"):
+            self.rows = [{"role": m["role"]} for m in DB.project_members
+                         if m["project_id"] == params[0] and m["user_id"] == params[1]]
+            return
+        if s.startswith("SELECT COALESCE(MAX(CAST("):
+            self.rows = [{"n": 0}]
+            return
+        if s.startswith("INSERT INTO project_history"):
+            DB.history.append(params)
+            self.rowcount = 1
+            return
+        if "LEFT JOIN project_members pm" in s and "OR pm.user_id IS NOT NULL" in s:
+            uid = params[1]
+            member_of = {m["project_id"]: m["role"] for m in DB.project_members if m["user_id"] == uid}
+            self.rows = [dict(p, my_role="admin" if p["user_id"] == uid else member_of[p["project_id"]],
+                              action_count=sum(1 for a in DB.actions.values() if a["project_id"] == p["project_id"]))
+                         for p in DB.projects.values() if p["user_id"] == uid or p["project_id"] in member_of]
+            return
+
+        if s.startswith("SELECT COUNT(*) AS n FROM actions WHERE project_id = %s"):
+            self.rows = [{"n": sum(1 for a in DB.actions.values() if a["project_id"] == params[0])}]
+            return
+        if s.startswith("SELECT COUNT(*) AS n FROM official_docs WHERE festival_id = %s AND project_id = %s"):
+            self.rows = [{"n": sum(1 for d in DB.official_docs if d["festival_id"] == params[0] and d["project_id"] == params[1])}]
+            return
         if s.startswith("SELECT plan_type FROM users WHERE user_id = %s"):
             user = DB.users.get(params[0])
             self.rows = [dict(user)] if user else []
@@ -340,14 +377,14 @@ class AuthScopeRestoreTests(unittest.TestCase):
                 "action_title": "주차장 안내요원 2배 확충",
                 "edited_draft": "팀장님 검수 반영 최종 보완 초안입니다.",
                 "include_in_draft": False,
-                "review_status": "확정",
+                "review_status": "검토전",  # 옛 값은 새 값(작성 중)으로 바꿔 저장
             },
         )
         self.assertEqual(patch_res.status_code, 200)
         saved = patch_res.get_json()["data"]
         self.assertEqual(saved["edited_draft"], "팀장님 검수 반영 최종 보완 초안입니다.")
         self.assertFalse(saved["include_in_draft"])
-        self.assertEqual(saved["review_status"], "확정")
+        self.assertEqual(saved["review_status"], "작성 중")
 
         # 2) Simulate fresh browser / re-login with new token for USER_A
         fresh_client = backend.app.test_client()
@@ -359,7 +396,62 @@ class AuthScopeRestoreTests(unittest.TestCase):
         self.assertEqual(restored["edited_draft"], "팀장님 검수 반영 최종 보완 초안입니다.")
         self.assertEqual(restored["effective_draft"], "팀장님 검수 반영 최종 보완 초안입니다.")
         self.assertFalse(restored["include_in_draft"])
-        self.assertEqual(restored["review_status"], "확정")
+        self.assertEqual(restored["review_status"], "작성 중")
+
+    def test_patch_cannot_bypass_review_approval(self):
+        # 승인(옛 값 확정 포함)·검토 요청·보완 요청은 review-status API로만 변경 가능 (409)
+        for status in ("확정", "승인", "검토중", "검토 요청", "보완 요청"):
+            with self.subTest(status=status):
+                res = self.client.patch("/api/projects/PRJ_A/actions/ACT_A", headers=self.headers_a,
+                                        json={"review_status": status})
+                self.assertEqual(res.status_code, 409)
+        self.assertEqual(DB.actions["ACT_A"]["review_status"], "검토전")
+        bad = self.client.patch("/api/projects/PRJ_A/actions/ACT_A", headers=self.headers_a,
+                                json={"review_status": "아무값"})
+        self.assertEqual(bad.status_code, 400)
+
+    def test_viewer_member_can_read_but_not_write(self):
+        headers_v = {"Authorization": f"Bearer {backend._issue_token('USER_V')}"}
+        for path in ("/api/projects/PRJ_A", "/api/projects/PRJ_A/docs",
+                     "/api/projects/PRJ_A/compare", "/api/projects/PRJ_A/actions"):
+            with self.subTest(read=path):
+                self.assertEqual(self.client.get(path, headers=headers_v).status_code, 200)
+        detail = self.client.get("/api/projects/PRJ_A", headers=headers_v).get_json()["data"]
+        self.assertEqual(detail["my_role"], "viewer")
+        self.assertFalse(detail["permissions"]["can_edit"])
+
+        writes = [
+            ("PATCH", "/api/projects/PRJ_A", {"title": "열람자 수정"}),
+            ("POST", "/api/projects/PRJ_A/duplicate", {}),
+            ("DELETE", "/api/projects/PRJ_A", None),
+            ("POST", "/api/projects/PRJ_A/docs", {"title": "문서", "items": [{"category_id": "CAT_PARKING", "clause_summary": "x"}]}),
+            ("PATCH", "/api/projects/PRJ_A/actions/ACT_A", {"edited_draft": "열람자 변조"}),
+            ("DELETE", "/api/projects/PRJ_A/actions/ACT_A", None),
+            ("POST", "/api/projects/PRJ_A/actions/generate", {"category_id": "CAT_PARKING", "use_llm": False}),
+        ]
+        for method, path, payload in writes:
+            with self.subTest(write=f"{method} {path}"):
+                res = self.client.open(path, method=method, headers=headers_v, json=payload)
+                self.assertEqual(res.status_code, 403)
+        self.assertEqual(DB.actions["ACT_A"]["edited_draft"], None)
+        self.assertIn("ACT_A", DB.actions)
+
+    def test_editor_member_can_edit_but_not_delete_project(self):
+        headers_e = {"Authorization": f"Bearer {backend._issue_token('USER_E')}"}
+        res = self.client.patch("/api/projects/PRJ_A/actions/ACT_A", headers=headers_e,
+                                json={"edited_draft": "편집자 수정본"})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(DB.actions["ACT_A"]["edited_draft"], "편집자 수정본")
+        self.assertTrue(any(h[1] == "PRJ_A" and h[2] == "USER_E" for h in DB.history))
+        self.assertEqual(self.client.delete("/api/projects/PRJ_A", headers=headers_e).status_code, 403)
+        self.assertIn("PRJ_A", DB.projects)
+
+    def test_project_list_includes_member_projects_with_role(self):
+        headers_v = {"Authorization": f"Bearer {backend._issue_token('USER_V')}"}
+        rows = self.client.get("/api/projects", headers=headers_v).get_json()["data"]
+        self.assertEqual([(r["project_id"], r["my_role"]) for r in rows], [("PRJ_A", "viewer")])
+        own = self.client.get("/api/projects", headers=self.headers_a).get_json()["data"]
+        self.assertEqual([(r["project_id"], r["my_role"]) for r in own], [("PRJ_A", "admin")])
 
     def test_guest_review_limit_gate(self):
         # Guest is capped at 10 rows and offset 0

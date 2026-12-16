@@ -9,6 +9,7 @@
 1. **Enterprise 작업실 협업 Blueprint & Pro 이용 방식 구분 (`collaboration.py` · `20번 SQL` · `API_SPEC v1.6`):**
    - **조직·팀원** (`/api/orgs`, 초대·수락·제거), **프로젝트 역할 권한** (`admin|editor|viewer`, `viewer` 수정·삭제 API `403` 차단), **초안 검토** (`작성 중|검토 요청|보완 요청|승인` + 요청자·승인자·시각 저장·의견), **변경 이력·버전 백업/복원** (`/history`, `/versions`, `/restore`) 총 16개 엔드포인트 별도 Blueprint 구현
    - **Pro 단건/정기 구분:** 로그인·회원가입·`/api/auth/me` 응답 `user` 객체에 `subscription_mode` (`"SINGLE" | "RECURRING" | null`) 지원 (`20번 SQL`은 DB 담당 검토·명세서 동기화 후 공용 DB 적용 예정)
+   - **기존 작업실 API 역할 권한 연결 (`app.py`):** 소유자=admin, 참여자=`project_members.role`. 열람자는 조회만(수정·삭제·자료 등록·초안 생성 `403`), 프로젝트 삭제는 admin만. 기존 PATCH의 `확정/승인` 우회 차단(`409`, 승인은 `review-status`로만), 재생성 직전 초안 자동 버전 보관 · 변경 이력 기록. **20번 SQL과 함께 적용 필요**
 2. **감성 사전 최종 정밀화(`KNU-5pt-v1.4`, 132개 규칙) & 공용 DB 확정 (`17~19번 SQL`, `analytics.py`):**
    - `v1.3 / v1.3.1` (`17~18번 SQL`): 과광범위 단독 어근(`기다리`·`오래`·`없어/없다`) 제거 및 실제 불만 구문(`할 수 없었`·`정신이 없`) 복원, 파이프라인·프론트 단일 사전 통합
    - `v1.4` (`19번 SQL`): 부정 판정 문장 중 순수 팁·사전 안내(`꿀팁`·`방문 팁`·`오전 방문 추천`·`주차 정보` 등) `42건` 중립 제외(실제 방문 경험 불만 가드 적용) + 이중부정(`불편함 없`·`정체 없`) `3건` 긍정 보정
@@ -17,7 +18,7 @@
    - 이메일(`Festa2026!`) + **카카오 · 네이버 · 구글 OAuth 2.0** (`React+Vite` `/auth/login` ↔ Flask ↔ 학원 공용 DB 실계정 저장·리다이렉트 검증 완료)
 4. **공식문서 단일 문단 분류 보완 & 분석 화면 API (`app.py`, `analytics.py`):**
    - 한 문단 자료도 번호·문장 단위로 조항별 분류(`test_classify_text.py`), JS UTF-16 형광펜(`highlights`) · 워드클라우드(`/terms`, `/terms/reviews`) · 개최일 대조/시기(`/timing`) · 4계절 감성 비교(`/analytics/seasons`)
-5. **단위 테스트 `36 / 36` 통과 (`tests/`):**
+5. **단위 테스트 `40 / 40` 통과 (`tests/`):**
    - `test_analytics.py`(9) · `test_auth_scope_restore.py`(6) · `test_classify_text.py`(4) · `test_collaboration.py`(5) · `test_oauth.py`(6) · `test_selected_evidence.py`(6) 전체 통과
 
 ---
@@ -31,9 +32,9 @@
 | `analytics.py` | JS UTF-16 형광펜 위치 계산 · 오매칭 방지 · 워드클라우드 표현별 집계 Blueprint |
 | `collaboration.py` | Enterprise 협업 Blueprint (조직·팀원 · 프로젝트 권한 · 초안 검토 · 변경 이력·버전 복원) |
 | `evidence_selection.py` | 선택 근거 기반 AI 초안 프롬프트 범위 검증 모듈 |
-| `01~20 *.sql` | MySQL 8.0 10테이블·94컬럼(공용 DB `01~19` 반영 완료) + Enterprise 협업 추가 DDL(`20번 SQL`, 검토 대기) |
+| `01~20 *.sql` | MySQL 8.0 10테이블·94컬럼(공용 DB `01~19` 반영 완료) + Enterprise 협업 추가 DDL(`20번 SQL`, 재실행 안전 · 되돌리기 `20_rollback_*.sql`, 검토 대기) |
 | `analysis/` | KNU 5단계 감성 사전(`v1.4` 132규칙) · 상주/담양 파이프라인 · 100문장 검증셋 · 리포트 |
-| `tests/` | 단위 테스트 6종 (`36개` 테스트 케이스) |
+| `tests/` | 단위 테스트 6종 (`40개` 테스트 케이스) |
 | `API_SPEC.md` | 프론트엔드 연동용 REST API 명세서 (`v1.6`) |
 
 ---
@@ -61,7 +62,7 @@
 
 ## 자동 테스트 & 브라우저 10초 검증
 
-### 1. 백엔드 전체 단위 테스트 (`36 / 36` 통과)
+### 1. 백엔드 전체 단위 테스트 (`40 / 40` 통과)
 ```bat
 python -m unittest discover -s tests -v
 ```
