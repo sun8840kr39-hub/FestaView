@@ -436,3 +436,43 @@ fetch(`${BASE}/api/auth/me`, { headers: { Authorization: `Bearer ${localStorage.
 - 두 선택 필드를 생략한 기존 팀원 작업실의 요청은 기존 운영 항목 단위로 동작합니다.
 - React 작업실은 과제별 대표 후기 최대 3건을 전달합니다. 과제 연결과 초안 포함 선택은 별도이며, 연결·선택 정보는 사용자·프로젝트별 브라우저 저장소에 보관합니다.
 - 프로젝트 API의 서버 측 소유권 검사는 별도 보완 대상입니다. 화면의 사용자별 필터가 서버 권한 검사를 대체하지는 않습니다.
+
+
+---
+
+## v1.6 Enterprise 작업실 협업 API (`backend/collaboration.py` · `20_add_enterprise_collaboration.sql`)
+
+> 모든 협업 API는 `Authorization: Bearer <token>` 헤더가 필수입니다(미인증 `401`).  
+> 역할 코드: `admin` (관리자) · `editor` (편집자) · `viewer` (열람자 — 조회만 가능, 수정/삭제 API 호출 시 `403` 차단).
+
+### 1. 조직 · 팀원
+| 메서드 | 경로 | 권한 | 요청 / 응답 요약 |
+|---|---|---|---|
+| `POST` | `/api/orgs` | 로그인 | 요청 `{ "name": "상주시 축제기획팀" }` → `201` `{ "ok": true, "data": { "org_id", "name", "owner_id", "my_role": "admin" } }` |
+| `GET` | `/api/orgs` | 로그인 | 내가 소속되거나 초대받은 조직 목록 반환 |
+| `GET` | `/api/orgs/<org_id>/members` | 조직원 | 조직 팀원·초대 목록 (`member_id`, `user_id`, `user_name`, `invite_email`, `role`, `role_label`, `status`) |
+| `POST` | `/api/orgs/<org_id>/invitations` | `admin` | 요청 `{ "email": "user@ex.com", "role": "editor" }` → `201` 초대 생성 (`status: "invited"`) |
+| `POST` | `/api/orgs/invitations/<invite_id>/accept` | 초대 대상 | 본인 초대 수락 → `status: "active"`, `accepted_at` 저장 |
+| `DELETE` | `/api/orgs/<org_id>/members/<user_id>` | `admin` | 팀원 제거 (마지막 관리자는 제거 불가 `400`) |
+
+### 2. 프로젝트 참여 권한
+| 메서드 | 경로 | 권한 | 요청 / 응답 요약 |
+|---|---|---|---|
+| `GET` | `/api/projects/<project_id>/members` | `admin\|editor\|viewer` | 프로젝트 참여자·역할 목록 및 `my_role` 반환 (소유자는 항상 `admin`) |
+| `PUT` | `/api/projects/<project_id>/members/<user_id>` | `admin` | 요청 `{ "role": "admin" \| "editor" \| "viewer" }` → 참여자 추가/역할 수정 + 이력 기록 |
+| `DELETE` | `/api/projects/<project_id>/members/<user_id>` | `admin` | 참여자 제거 (소유자는 제거 불가 `400`) |
+
+### 3. 초안 검토
+| 메서드 | 경로 | 권한 | 요청 / 응답 요약 |
+|---|---|---|---|
+| `PATCH` | `/api/projects/<project_id>/actions/<action_id>/review-status` | `editor\|admin` (`승인`은 `admin`) | 요청 `{ "status": "작성 중" \| "검토 요청" \| "보완 요청" \| "승인" }` → `requested_by/at`, `approved_by/at` 자동 저장 |
+| `GET` | `/api/projects/<project_id>/actions/<action_id>/comments` | `admin\|editor\|viewer` | 초안 검토 의견 목록 (`comment_id`, `author_id`, `author_name`, `content`, `created_at`) |
+| `POST` | `/api/projects/<project_id>/actions/<action_id>/comments` | `editor\|admin` | 요청 `{ "content": "..." }` → `201` 검토 의견 등록 + 이력 기록 (`viewer`는 `403`) |
+
+### 4. 변경 이력 & 초안 버전 복원
+| 메서드 | 경로 | 권한 | 요청 / 응답 요약 |
+|---|---|---|---|
+| `GET` | `/api/projects/<project_id>/history` | `admin\|editor\|viewer` | 수정 이력 목록 (`actor_name`, `target_type`, `target_id`, `action_type`, `summary`, `created_at`) |
+| `GET` | `/api/projects/<project_id>/actions/<action_id>/versions` | `admin\|editor\|viewer` | 초안 이전 버전 목록 (`version_id`, `version_no`, `edited_draft`, `ai_draft`, `reason`, `created_at`) |
+| `POST` | `/api/projects/<project_id>/actions/<action_id>/versions` | `editor\|admin` | 요청 `{ "reason": "regenerate_backup" }` → 재생성 전 현재 초안 스냅샷 보관 |
+| `POST` | `/api/projects/<project_id>/actions/<action_id>/versions/<version_id>/restore` | `editor\|admin` | 복원 전 현재 초안 자동 백업(`restore_backup`) 후 선택 버전으로 복원 + 이력 기록 |

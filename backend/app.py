@@ -1628,6 +1628,9 @@ register_analytics(app, get_cursor, _optional_auth_user_id, GUEST_REVIEW_LIMIT, 
 from timing_global import register_global_timing
 register_global_timing(app, get_cursor, _optional_auth_user_id, _review_access_limited)
 
+from collaboration import register_collaboration
+register_collaboration(app, lambda commit=False: get_cursor(commit=commit), login_required, _next_id, _fmt_dt)
+
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=int(os.getenv("PORT", "5000")), debug=True)
