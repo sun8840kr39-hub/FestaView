@@ -220,6 +220,21 @@ def register_oauth(app, get_cursor, next_id, public_user, issue_token, token_max
             return jsonify({"ok": True, "provider": provider, "authorize_url": authorize_url})
         return redirect(authorize_url)
 
+    def _callback_error(provider, message, status, state_data=None):
+        """콜백 오류: state에 프론트 주소(next)가 있으면 #oauth_error=로 되돌려 보내고, 없으면 JSON."""
+        next_url = _safe_frontend_redirect((state_data or {}).get("next"))
+        if next_url and request.args.get("mode") != "json":
+            return redirect(f"{next_url}#{urlencode({'oauth_error': message, 'provider': provider})}")
+        return jsonify({"ok": False, "error": message}), status
+
+    def _peek_state(raw_state, provider):
+        """오류 응답에서도 프론트로 돌려보낼 수 있게 state를 검증만 해서 꺼낸다(실패 시 None)."""
+        try:
+            data = _state_serializer().loads(raw_state, max_age=OAUTH_STATE_MAX_AGE)
+        except (SignatureExpired, BadSignature):
+            return None
+        return data if data.get("provider") == provider else None
+
     @bp.get("/<provider>/callback")
     def oauth_callback(provider):
         provider = provider.lower()
@@ -231,10 +246,12 @@ def register_oauth(app, get_cursor, next_id, public_user, issue_token, token_max
             return jsonify({"ok": False, "error": f"{cfg['label']} 로그인이 설정되지 않았습니다"}), 503
 
         if request.args.get("error"):
-            return jsonify({
-                "ok": False,
-                "error": f"{cfg['label']} 로그인 취소 또는 오류: {request.args.get('error_description') or request.args.get('error')}",
-            }), 400
+            return _callback_error(
+                provider,
+                f"{cfg['label']} 로그인 취소 또는 오류: {request.args.get('error_description') or request.args.get('error')}",
+                400,
+                _peek_state((request.args.get("state") or "").strip(), provider),
+            )
 
         code = (request.args.get("code") or "").strip()
         raw_state = (request.args.get("state") or "").strip()
@@ -254,7 +271,8 @@ def register_oauth(app, get_cursor, next_id, public_user, issue_token, token_max
         try:
             profile = exchange_code_for_profile(provider, code, raw_state, _callback_url(provider))
         except RuntimeError as e:
-            return jsonify({"ok": False, "error": str(e)}), 502
+            current_app.logger.warning("OAuth %s 토큰/프로필 교환 실패: %s", provider, e)
+            return _callback_error(provider, f"{cfg['label']} 로그인 처리 중 오류가 발생했습니다. 다시 시도해 주세요", 502, state_data)
 
         is_new_user = False
         with get_cursor(commit=True) as cur:
