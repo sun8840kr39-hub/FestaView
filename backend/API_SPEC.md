@@ -476,3 +476,8 @@ fetch(`${BASE}/api/auth/me`, { headers: { Authorization: `Bearer ${localStorage.
 | `GET` | `/api/projects/<project_id>/actions/<action_id>/versions` | `admin\|editor\|viewer` | 초안 이전 버전 목록 (`version_id`, `version_no`, `edited_draft`, `ai_draft`, `reason`, `created_at`) |
 | `POST` | `/api/projects/<project_id>/actions/<action_id>/versions` | `editor\|admin` | 요청 `{ "reason": "regenerate_backup" }` → 재생성 전 현재 초안 스냅샷 보관 |
 | `POST` | `/api/projects/<project_id>/actions/<action_id>/versions/<version_id>/restore` | `editor\|admin` | 복원 전 현재 초안 자동 백업(`restore_backup`) 후 선택 버전으로 복원 + 이력 기록 |
+
+### 5. Pro 이용 방식 구분 (`users.subscription_mode`)
+- `POST /api/auth/login`, `POST /api/auth/signup`, `GET /api/auth/me`, OAuth 로그인의 `user` 객체에 `plan_type`과 함께 `subscription_mode` 필드를 항상 반환합니다.
+- 값: `"SINGLE"` (Pro · 행사 단건 이용) | `"RECURRING"` (Pro · 정기 이용) | `null` (Free / Enterprise 등 비-Pro)
+- 시연 계정 설정(`20번 SQL`): `USER_0001` (`PRO` · `SINGLE`), `USER_0002` (`PRO` · `RECURRING`)

@@ -107,3 +107,13 @@ ALTER TABLE actions
     ADD COLUMN requested_at DATETIME    NULL COMMENT '초안 검토 요청 일시',
     ADD COLUMN approved_by  VARCHAR(20) NULL COMMENT '초안 최종 승인자 사용자 ID',
     ADD COLUMN approved_at  DATETIME    NULL COMMENT '초안 최종 승인 일시';
+
+-- 8) Pro 이용 방식 구분 컬럼 추가 (행사 단건 SINGLE | 정기 이용 RECURRING, 비-Pro는 NULL)
+ALTER TABLE users
+    ADD COLUMN subscription_mode VARCHAR(16) NULL
+        COMMENT 'Pro 이용 방식 (SINGLE:행사 단건 이용, RECURRING:정기 이용, 비-Pro는 NULL)';
+
+-- 시연 계정 Pro 단건/정기 구분 설정 (박시윤님 검토 후 적용)
+-- USER_0001: Pro · 행사 단건 이용(SINGLE) / USER_0002: Pro · 정기 이용(RECURRING)
+UPDATE users SET plan_type = 'PRO', subscription_mode = 'SINGLE'    WHERE user_id = 'USER_0001';
+UPDATE users SET plan_type = 'PRO', subscription_mode = 'RECURRING' WHERE user_id = 'USER_0002';

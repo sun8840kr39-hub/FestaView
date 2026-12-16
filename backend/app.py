@@ -516,6 +516,8 @@ def _public_user(row):
     row.pop("password_hash", None)  # 해시값은 절대 응답에 넣지 않는다
     if row.get("created_at") is not None and not isinstance(row["created_at"], str):
         row["created_at"] = row["created_at"].strftime("%Y-%m-%d %H:%M:%S")
+    mode = row.get("subscription_mode")
+    row["subscription_mode"] = str(mode).upper() if mode else None
     return row
 
 
