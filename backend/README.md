@@ -8,8 +8,8 @@
 
 1. **Enterprise 작업실 협업 Blueprint & Pro 이용 방식 구분 (`collaboration.py` · `20번 SQL` · `API_SPEC v1.6`):**
    - **조직·팀원** (`/api/orgs`, 초대·수락·제거), **프로젝트 역할 권한** (`admin|editor|viewer`, `viewer` 수정·삭제 API `403` 차단), **초안 검토** (`작성 중|검토 요청|보완 요청|승인` + 요청자·승인자·시각 저장·의견), **변경 이력·버전 백업/복원** (`/history`, `/versions`, `/restore`) 총 16개 엔드포인트 별도 Blueprint 구현
-   - **Pro 단건/정기 구분:** 로그인·회원가입·`/api/auth/me` 응답 `user` 객체에 `subscription_mode` (`"SINGLE" | "RECURRING" | null`) 지원 (`20번 SQL`은 DB 담당 검토·명세서 동기화 후 공용 DB 적용 예정)
-   - **기존 작업실 API 역할 권한 연결 (`app.py`):** 소유자=admin, 참여자=`project_members.role`. 열람자는 조회만(수정·삭제·자료 등록·초안 생성 `403`), 프로젝트 삭제는 admin만. 기존 PATCH의 `확정/승인` 우회 차단(`409`, 승인은 `review-status`로만), 재생성 직전 초안 자동 버전 보관 · 변경 이력 기록. **20번 SQL과 함께 적용 필요**
+   - **Pro 단건/정기 구분 & 시연 계정 구성:** 로그인·회원가입·`/api/auth/me` 응답 `user` 객체에 `subscription_mode` (`"SINGLE" | "RECURRING" | null`) 반환 (`김한빛` `ENTERPRISE` / `이솔바람` `PRO·SINGLE` / `박별빛` `PRO·RECURRING`)
+   - **기존 작업실 API 역할 권한 연결 (`app.py`) & 공용 DB `20번 SQL` 적용 완료:** 소유자=admin, 참여자=`project_members.role`. 열람자는 조회만(수정·삭제·자료 등록·초안 생성 `403`), 프로젝트 삭제는 admin만. 기존 PATCH의 `확정/승인` 우회 차단(`409`, 승인은 `review-status`로만), 재생성 직전 초안 자동 버전 보관 · 변경 이력 기록 *(협업 6개 테이블 및 검토 상태 값 `작성 중/검토 요청/보완 요청/승인` 공용 DB 반영 완료)*
 2. **감성 사전 최종 정밀화(`KNU-5pt-v1.4`, 132개 규칙) & 공용 DB 확정 (`17~19번 SQL`, `analytics.py`):**
    - `v1.3 / v1.3.1` (`17~18번 SQL`): 과광범위 단독 어근(`기다리`·`오래`·`없어/없다`) 제거 및 실제 불만 구문(`할 수 없었`·`정신이 없`) 복원, 파이프라인·프론트 단일 사전 통합
    - `v1.4` (`19번 SQL`): 부정 판정 문장 중 순수 팁·사전 안내(`꿀팁`·`방문 팁`·`오전 방문 추천`·`주차 정보` 등) `42건` 중립 제외(실제 방문 경험 불만 가드 적용) + 이중부정(`불편함 없`·`정체 없`) `3건` 긍정 보정
@@ -19,7 +19,7 @@
 4. **공식문서 단일 문단 분류 보완 & 분석 화면 API (`app.py`, `analytics.py`):**
    - 한 문단 자료도 번호·문장 단위로 조항별 분류(`test_classify_text.py`), JS UTF-16 형광펜(`highlights`) · 워드클라우드(`/terms`, `/terms/reviews`) · 개최일 대조/시기(`/timing`) · 4계절 감성 비교(`/analytics/seasons`)
 5. **단위 테스트 `40 / 40` 통과 (`tests/`):**
-   - `test_analytics.py`(9) · `test_auth_scope_restore.py`(6) · `test_classify_text.py`(4) · `test_collaboration.py`(5) · `test_oauth.py`(6) · `test_selected_evidence.py`(6) 전체 통과
+   - `test_analytics.py`(9) · `test_auth_scope_restore.py`(10) · `test_classify_text.py`(4) · `test_collaboration.py`(5) · `test_oauth.py`(6) · `test_selected_evidence.py`(6) 전체 통과
 
 ---
 
@@ -32,7 +32,7 @@
 | `analytics.py` | JS UTF-16 형광펜 위치 계산 · 오매칭 방지 · 워드클라우드 표현별 집계 Blueprint |
 | `collaboration.py` | Enterprise 협업 Blueprint (조직·팀원 · 프로젝트 권한 · 초안 검토 · 변경 이력·버전 복원) |
 | `evidence_selection.py` | 선택 근거 기반 AI 초안 프롬프트 범위 검증 모듈 |
-| `01~20 *.sql` | MySQL 8.0 10테이블·94컬럼(공용 DB `01~19` 반영 완료) + Enterprise 협업 추가 DDL(`20번 SQL`, 재실행 안전 · 되돌리기 `20_rollback_*.sql`, 검토 대기) |
+| `01~20 *.sql` | MySQL 8.0 총 16테이블(기존 10테이블 + Enterprise 협업 6테이블, 공용 DB `01~20` 반영 완료 · 재실행 안전 · 되돌리기 `20_rollback_*.sql`) |
 | `analysis/` | KNU 5단계 감성 사전(`v1.4` 132규칙) · 상주/담양 파이프라인 · 100문장 검증셋 · 리포트 |
 | `tests/` | 단위 테스트 6종 (`40개` 테스트 케이스) |
 | `API_SPEC.md` | 프론트엔드 연동용 REST API 명세서 (`v1.6`) |
@@ -49,7 +49,7 @@
    ```
 3. **`2_서버실행.bat`** 더블클릭 → Flask 서버(`http://127.0.0.1:5000`) 실행 *(시연 중 검은 창 유지)*
 
-> ⚠️ **주의:** 학원 공용 DB에는 `01~19 SQL`이 **이미 전부 반영**되어 있습니다. 공용 DB 연결 상태에서는 **`1_패키지설치_및_DB구축.bat` 및 `01_create_tables.sql`을 절대 실행하지 마세요!** *(테이블이 초기화됩니다)*
+> ⚠️ **주의:** 학원 공용 DB에는 `01~20 SQL`이 **이미 전부 반영**되어 있습니다. 공용 DB 연결 상태에서는 **`1_패키지설치_및_DB구축.bat` 및 `01_create_tables.sql`을 절대 실행하지 마세요!** *(테이블이 초기화됩니다)*
 
 ### 방법 B. 내 PC 로컬 MySQL로 실행
 1. `.env`에 로컬 MySQL 정보(`DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_USER=root`, `DB_PASSWORD=본인비번`, `DB_NAME=festival_review`) 입력
@@ -67,7 +67,7 @@
 python -m unittest discover -s tests -v
 ```
 - `test_analytics.py` (9) — 오매칭 차단(`~별로` 등) · JS UTF-16 이모지 인덱스 · 이중부정 분리 · v1.4 팁·사전안내 중립예외(실제 불만 가드) · 워드클라우드 · 개최시기·4계절 분석
-- `test_auth_scope_restore.py` (6) — 비로그인 `401` · 타인 `403` 차단 · 프로젝트 문서 격리 · 편집본 재접속 복원 · 비로그인/무료 10건 제한
+- `test_auth_scope_restore.py` (10) — 비로그인 `401` · 타인 `403` 차단 · 프로젝트 문서 격리 · 편집본 재접속 복원 · 비로그인/무료 10건 제한 · 협업 역할별 조회/쓰기(`viewer` 차단, `editor` 삭제 차단, `PATCH` 승인 우회 `409`)
 - `test_classify_text.py` (4) — 공식문서 단일 문단·번호 목록 조항별 분류 검증
 - `test_collaboration.py` (5) — 조직 초대/수락/제거 · 프로젝트 역할(`viewer` `403` 차단) · 초안 검토 승인/의견 · 버전 백업/복원 · `subscription_mode`
 - `test_oauth.py` (6) — 구글·카카오·네이버 OAuth 2.0 로그인·콜백·CSRF `state`·프론트 `#token` 리다이렉트
