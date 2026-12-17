@@ -15,6 +15,10 @@ export function disconnectProjectTask(previous, id) {
   return { ...previous, linked: previous.linked.filter(value => value !== id), selected: previous.selected.filter(value => value !== id) }
 }
 
+export function removeProjectTask(previous, id) {
+  return { ...disconnectProjectTask(previous, id), importedAnalysis: (previous.importedAnalysis || []).filter(value => value !== id) }
+}
+
 export function selectedEvidenceRequests(tasks, limit = 30) {
   const groups = new Map()
   for (const task of tasks) {

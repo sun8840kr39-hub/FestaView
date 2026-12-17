@@ -58,7 +58,7 @@ class EventConditionTests(unittest.TestCase):
             calls.append(kwargs)
             return SimpleNamespace(stop_reason="end_turn",parsed_output=draft)
         client=SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(parse=parse)))
-        with patch.object(backend,"LLM_ENABLED",True), patch.object(backend,"anthropic",SimpleNamespace(Anthropic=lambda **kwargs:client)):
+        with patch.object(backend,"LLM_PROVIDER","claude"), patch.object(backend,"LLM_ENABLED",True), patch.object(backend,"anthropic",SimpleNamespace(Anthropic=lambda **kwargs:client)):
             result=self.generate(use_llm=True)
         self.assertEqual(result.status_code,201)
         self.assertEqual(len(calls),1)

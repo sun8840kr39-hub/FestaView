@@ -4,6 +4,8 @@
 접속 정보는 같은 폴더의 .env 파일에서 읽는다(.env.example 참고).
 """
 import json
+from pathlib import Path
+from gemini_draft import generate as generate_gemini
 from html import escape
 from event_conditions import parse_event_conditions, target_name, condition_summary, FIELDS as EVENT_CONDITION_FIELDS
 from evidence_selection import parse_evidence_selection, validate_evidence_rows
@@ -19,7 +21,7 @@ from functools import wraps
 from typing import List
 
 import pymysql
-from dotenv import load_dotenv
+from dotenv import load_dotenv, dotenv_values
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
@@ -33,7 +35,7 @@ try:  # Claude API (없어도 서버는 뜨고, AI 초안은 기본 템플릿으
 except ImportError:  # pragma: no cover
     anthropic = None
 
-load_dotenv()  # .env -> 환경변수
+load_dotenv(Path(__file__).with_name(".env"))  # 실행 위치와 무관하게 backend/.env 사용
 
 DB_CONFIG = {
     "host": os.getenv("DB_HOST", "127.0.0.1"),
@@ -431,6 +433,12 @@ def festival_reviews(festival_id):
     elif tag_id:
         where.append('r.tag_id = %s')
         params.append(tag_id)
+    review_id = (request.args.get("review_id") or "").strip()
+    if review_id:
+        if not re.fullmatch(r"REV_[A-Za-z0-9_]{1,96}", review_id):
+            return _bad("후기 코드 형식을 확인해 주세요", 400)
+        where.append("r.review_id = %s")
+        params.append(review_id)
     where_sql = " AND ".join(where)
 
     with get_cursor() as cur:
@@ -1458,6 +1466,8 @@ def me(auth_user_id):
 # ---------------------------------------------------------------------------
 # AI 보완 초안 생성 / 재생성 (SCR_05 탭3, FR-AD-014~015)
 # ---------------------------------------------------------------------------
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "gemini").strip().lower()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-opus-5-5")
 LLM_ENABLED = os.getenv("LLM_ENABLED", "true").lower() != "false"
 MAX_EVIDENCE_REVIEWS = 30
@@ -1629,6 +1639,19 @@ def _generate_with_claude(project, data):
     return response.parsed_output, None
 
 
+def _generate_with_llm(project, data):
+    if not LLM_ENABLED:
+        return None, "LLM_ENABLED=false"
+    if LLM_PROVIDER == "gemini":
+        # Read key at call time: saving backend/.env takes effect without a restart.
+        key = dotenv_values(Path(__file__).with_name(".env")).get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY", "")
+        return generate_gemini(key.strip(), GEMINI_MODEL,
+                               SYSTEM_PROMPT, _build_prompt(project, data), ActionDraft)
+    if LLM_PROVIDER == "claude":
+        return _generate_with_claude(project, data)
+    return None, "LLM_PROVIDER는 gemini 또는 claude로 설정해 주세요."
+
+
 def _generate_fallback(project, data):
     """API 키가 없거나 호출이 실패했을 때의 기본 템플릿 (데이터 기반, 프론트 테스트용)."""
     cat, neg, total = data["category_name"], data["negative"], data["total"]
@@ -1712,8 +1735,8 @@ def generate_action(project_id, auth_user_id):
     data["event_conditions"] = event_conditions
 
     # 2) 초안 생성: Claude → 실패 시 템플릿
-    draft, reason = (None, "use_llm=false") if body.get("use_llm") is False else _generate_with_claude(project, data)
-    generator = CLAUDE_MODEL
+    draft, reason = (None, "use_llm=false") if body.get("use_llm") is False else _generate_with_llm(project, data)
+    generator = GEMINI_MODEL if LLM_PROVIDER == "gemini" else CLAUDE_MODEL
     if draft is None:
         draft, generator = _generate_fallback(project, data), "fallback_template"
     valid_ids = {r["review_id"] for r in data["reviews"]}

@@ -1,10 +1,11 @@
+import { useAccountTasks } from '../services/accountTasks'
 import DataRefreshFrame from '../components/DataRefreshFrame'
 import WorkspaceLoading from '../components/WorkspaceLoading'
 import { readWorkspaceSnapshot, writeWorkspaceSnapshot } from '../services/workspaceSnapshots'
 import WorkspaceEvidence from '../components/WorkspaceEvidence'
 import ErrorState from '../components/ErrorState'
 import ContextTaskList from '../components/ContextTaskList'
-import { useAnalysisBasketSnapshot, connectProjectTasks, disconnectProjectTask, selectedEvidenceRequests } from '../services/analysisBasket'
+import { useAnalysisBasketSnapshot, connectProjectTasks, disconnectProjectTask, removeProjectTask, selectedEvidenceRequests } from '../services/analysisBasket'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../services/auth'
@@ -257,6 +258,10 @@ function readSavedWork(userId, projectId, initialSettings = {}) {
 
 export default function WorkspacePage({ guideOpen, onCloseGuide }) {
   const { user } = useAuth()
+  const accountTasks = useAccountTasks()
+  const [deletingBasketKey, setDeletingBasketKey] = useState('')
+  const [basketDeleteError, setBasketDeleteError] = useState('')
+  const basketDeleteLock = useRef(false)
   const basketText = useAnalysisBasketSnapshot()
   const baskets = parseAnalysisBaskets(basketText)
   const location = useLocation()
@@ -411,6 +416,20 @@ export default function WorkspacePage({ guideOpen, onCloseGuide }) {
       setError(err.message)
     } finally {
       setDeletingProjectId('')
+    }
+  }
+
+  const deleteBasketTask = async (festivalId, issue) => {
+    if (basketDeleteLock.current || accountTasks.loading || busy) return
+    if (!window.confirm(`“${issue.replace('|', ' · ')}” 과제를 담은 목록에서 삭제할까요?\n계정의 담은 과제 목록에서만 삭제됩니다. 이미 프로젝트에 연결한 과제와 작성한 초안은 유지됩니다.\n필요하면 축제 분석에서 다시 담을 수 있어요.`)) return
+    basketDeleteLock.current = true
+    setDeletingBasketKey(JSON.stringify([festivalId, issue])); setBasketDeleteError('')
+    try {
+      await accountTasks.remove({ kind: 'analysis', scope: festivalId, key: issue })
+    } catch (err) {
+      setBasketDeleteError(`과제를 삭제하지 못했습니다. ${err.message || '잠시 후 다시 시도해 주세요.'}`)
+    } finally {
+      basketDeleteLock.current = false; setDeletingBasketKey('')
     }
   }
 
@@ -915,6 +934,8 @@ export default function WorkspacePage({ guideOpen, onCloseGuide }) {
         <AppLink className="btn" href="/?screen=SCR_02">축제 분석에서 과제 담기 →</AppLink>
       </div>
 
+      {(basketDeleteError || accountTasks.error) && <p className="wr-error" role="alert">{basketDeleteError || accountTasks.error}<button type="button" className="text-button" onClick={() => { setBasketDeleteError(''); accountTasks.reload() }}>목록 다시 불러오기</button></p>}
+      {accountTasks.loading && <p role="status">담은 과제를 계정과 동기화하는 중입니다.</p>}
       {savedFestivals.length ? savedFestivals.map(festival => {
         const matchingProjects = projects?.filter(item => item.festival_id === festival.festival_id) || []
         const pickerOpen = openBasketFestivalId === festival.festival_id
@@ -922,7 +943,7 @@ export default function WorkspacePage({ guideOpen, onCloseGuide }) {
           <div className="wr-basket-row">
             <div>
               <h3><span className="badge">참고 축제</span> {festival.name} <span className="badge">{baskets[festival.festival_id].length}개</span></h3>
-              <ul>{baskets[festival.festival_id].map(issue => <li key={issue}>{issue.replace('|', ' · ')}</li>)}</ul>
+              <ul>{baskets[festival.festival_id].map(issue => <li key={issue}><span>{issue.replace('|', ' · ')}</span><button type="button" className="wr-basket-remove" aria-label={`${festival.name} ${issue.replace('|', ' ')} 담은 과제 삭제`} title="담은 과제 삭제" disabled={!!deletingBasketKey || accountTasks.loading || busy} onClick={() => deleteBasketTask(festival.festival_id, issue)}>{deletingBasketKey === JSON.stringify([festival.festival_id, issue]) ? '…' : '×'}</button></li>)}</ul>
             </div>
             <div className="wr-basket-actions">
               <button className="btn" onClick={() => setOpenBasketFestivalId(pickerOpen ? '' : festival.festival_id)}>프로젝트에 추가</button>
@@ -934,16 +955,17 @@ export default function WorkspacePage({ guideOpen, onCloseGuide }) {
             <button type="button" className="text-button" onClick={() => setOpenBasketFestivalId('')}>닫기</button>
           </div>}
         </div>
-      }) : (
+      }) : !accountTasks.loading && !accountTasks.error ? (
         <div className="wr-basket-empty">
           <p>아직 축제 분석에서 담아둔 과제가 없습니다. 축제 분석에서 참고할 문제를 담아두거나, 바로 새 프로젝트를 시작해 보세요.</p>
         </div>
-      )}
+      ) : null}
     </section>}
   </div>
 }
 
 export function Workroom({ project, user }) {
+  const accountTasks = useAccountTasks()
   const basketText = useAnalysisBasketSnapshot()
   const location = useLocation()
   const navigate = useNavigate()
@@ -974,12 +996,25 @@ export function Workroom({ project, user }) {
   const [active, setActive] = useState('')
   const [taskView, setTaskView] = useState('priority')
   const [openTaskMenuId, setOpenTaskMenuId] = useState('')
+  const [deletingTaskId, setDeletingTaskId] = useState('')
   const [docTitle, setDocTitle] = useState('')
   const [docText, setDocText] = useState('')
   const [file, setFile] = useState(null)
   const [busy, setBusy] = useState(false)
   const [requestingReview, setRequestingReview] = useState(false)
   const [evidence, setEvidence] = useState(null)
+  const [reviewCode, setReviewCode] = useState('')
+  const [reviewCodeError, setReviewCodeError] = useState('')
+  const linkedReviewIds = [...new Set((work.draft || '').match(/\bREV_[A-Za-z0-9_]+\b/g) || [])]
+  const openDraftReview = value => {
+    const id = value.trim().toUpperCase()
+    if (!/^REV_[A-Z0-9_]{1,96}$/.test(id)) {
+      setReviewCodeError('REV_SJ_0040처럼 후기 코드를 입력해 주세요.')
+      return
+    }
+    setReviewCodeError('')
+    setEvidence({ reviewIds: [id], title: `연결 후기 · ${id}` })
+  }
   const locked = useRef(false)
   const fileInput = useRef(null)
   const comparisonRef = useRef(null)
@@ -1105,6 +1140,26 @@ export function Workroom({ project, user }) {
     if (active === id) setActive(tasks.find(taskItem => taskItem.id !== id)?.id || '')
   }
 
+  const deleteSavedTask = async taskItem => {
+    if (locked.current || busy || accountTasks.loading) return
+    const confirmed = window.confirm(`“${taskItem.category_name} · ${taskItem.name}” 과제를 삭제할까요?\n계정의 담은 과제 목록에서 삭제하고, 이 프로젝트의 연결과 초안 포함 선택을 해제합니다.\n이미 작성한 초안과 다른 프로젝트의 연결은 유지됩니다. 필요하면 축제 분석에서 다시 담을 수 있어요.`)
+    if (!confirmed) return
+    locked.current = true
+    setBusy(true); setDeletingTaskId(taskItem.id); setError(''); setNotice('')
+    try {
+      await accountTasks.remove({ kind: 'analysis', scope: project.festival_id, key: `${taskItem.category_name}|${taskItem.name}` })
+      setWork(previous => removeProjectTask(previous, taskItem.id))
+      setLinkChoice(previous => previous.filter(id => id !== taskItem.id))
+      setOpenTaskMenuId('')
+      if (active === taskItem.id) setActive(tasks.find(item => item.id !== taskItem.id)?.id || '')
+      setNotice(`${taskItem.category_name} · ${taskItem.name} 과제를 계정에서 삭제하고 이 프로젝트의 연결을 해제했습니다. 작성한 초안은 유지됩니다.`)
+    } catch (err) {
+      setError(`과제를 삭제하지 못했습니다. ${err.message || '잠시 후 다시 시도해 주세요.'}`)
+    } finally {
+      locked.current = false; setBusy(false); setDeletingTaskId('')
+    }
+  }
+
   const renderTaskRow = (taskItem, compactCategory = false) => {
     const menuOpen = openTaskMenuId === taskItem.id
     return <tr key={taskItem.id} className={taskItem.id === active ? 'selected' : ''}>
@@ -1112,7 +1167,7 @@ export function Workroom({ project, user }) {
       <td className={compactCategory ? 'wr-task-category-placeholder' : ''}>{compactCategory ? '↳' : taskItem.category_name}</td>
       <td><button className="text-button wr-task-name" onClick={() => selectTaskForComparison(taskItem.id)}>{taskItem.name}</button></td>
       <td><div className="evidence-label"><strong>{taskItem.count}건</strong><span> / {taskItem.total}건 · {taskItem.percent}%</span></div><div className="mini-bar"><i style={{ width: `${taskItem.percent}%` }} /></div></td>
-      <td className="wr-task-menu-cell"><div className="wr-task-menu"><button type="button" className="wr-task-more" aria-label={`${taskItem.name} 과제 더보기`} aria-expanded={menuOpen} onClick={() => setOpenTaskMenuId(current => current === taskItem.id ? '' : taskItem.id)}>⋮</button>{menuOpen && <div className="wr-task-menu-popover"><button type="button" disabled={busy} onClick={() => unlinkTask(taskItem.id)}>연결 해제</button></div>}</div></td>
+      <td className="wr-task-menu-cell"><div className="wr-task-menu"><button type="button" className="wr-task-more" aria-label={`${taskItem.name} 과제 더보기`} aria-expanded={menuOpen} onClick={() => setOpenTaskMenuId(current => current === taskItem.id ? '' : taskItem.id)}>⋮</button>{menuOpen && <div className="wr-task-menu-popover"><button type="button" disabled={busy} onClick={() => unlinkTask(taskItem.id)}>이 프로젝트 연결 해제</button><button type="button" className="wr-task-delete" disabled={busy || accountTasks.loading} onClick={() => deleteSavedTask(taskItem)}>{deletingTaskId === taskItem.id ? '삭제 중…' : '담은 과제 삭제'}</button></div>}</div></td>
     </tr>
   }
 
@@ -1212,7 +1267,7 @@ export function Workroom({ project, user }) {
           `${result.category_name} — ${draft.action_title}\n` +
           `선택한 과제: ${selected.filter(item => item.category_id === category_id).map(item => item.name).join(', ')}\n` +
           `활용한 후기: ${result.result.evidence_review_ids.join(', ')}\n\n` +
-          `■ 작성 방식\n${isFallback ? '기본 템플릿 초안 · AI 생성 결과가 아닙니다.' : 'AI 생성 초안 · 내용 검토가 필요합니다.'}\n\n` +
+          `■ 작성 방식\n${isFallback ? `기본 템플릿 초안 · AI 생성 결과가 아닙니다.\n${result.fallback_reason || 'AI 연결 상태를 확인해 주세요.'}` : `AI 생성 초안 (${result.generator}) · 내용 검토가 필요합니다.`}\n\n` +
           `■ 후기 근거\n${draft.issue_evidence}\n\n` +
           `■ 보완 초안\n${draft.ai_draft}\n\n` +
           `■ 개선 후보\n${(draft.improvement_candidates || []).map(item => `- ${item}`).join('\n')}\n\n` +
@@ -1415,14 +1470,26 @@ export function Workroom({ project, user }) {
     </form></div>}
 
     {step === 'compare' && <div className="wr-content-stable">{!data ? comparisonError ? <ErrorState compact error={comparisonError} onRetry={() => setRevision(value => value + 1)} /> : <WorkspaceLoading label="문서와 후기 근거를 불러오고 있어요." /> : <DataRefreshFrame pending={comparisonLoading} error={comparisonError} onRetry={() => setRevision(value => value + 1)}>
-      <section className="panel"><div className="panel-heading wr-task-panel-heading"><div><h2>프로젝트에 연결한 과제 <span className="count-text">{tasks.length}</span></h2><p className="heading-hint">과제명을 누르면 아래에서 후기 근거와 공식 자료를 대조할 수 있어요.</p></div><div className="wr-task-toolbar">{!connecting && hasAvailableCandidates && <button className="btn" onClick={importTasks}>분석 과제 추가</button>}<div className="wr-view-switch" role="group" aria-label="과제 보기 방식"><button type="button" className={taskView === 'priority' ? 'active' : ''} aria-pressed={taskView === 'priority'} onClick={() => setTaskView('priority')}>우선순위</button><button type="button" className={taskView === 'category' ? 'active' : ''} aria-pressed={taskView === 'category'} onClick={() => setTaskView('category')}>운영 항목별</button></div></div></div>
+      <section className="panel"><div className="panel-heading wr-task-panel-heading"><div><h2>프로젝트에 연결한 과제 <span className="count-text">{tasks.length}</span></h2><p className="heading-hint">과제명을 누르면 후기와 자료를 대조하고, ⋮ 메뉴에서 연결 해제하거나 담은 과제를 삭제할 수 있어요.</p></div><div className="wr-task-toolbar">{!connecting && hasAvailableCandidates && <button className="btn" onClick={importTasks}>분석 과제 추가</button>}<div className="wr-view-switch" role="group" aria-label="과제 보기 방식"><button type="button" className={taskView === 'priority' ? 'active' : ''} aria-pressed={taskView === 'priority'} onClick={() => setTaskView('priority')}>우선순위</button><button type="button" className={taskView === 'category' ? 'active' : ''} aria-pressed={taskView === 'category'} onClick={() => setTaskView('category')}>운영 항목별</button></div></div></div>
         {tasks.length > 0 && <div className="table-scroll"><table className={`task-table${taskView === 'category' ? ' grouped' : ''}`}><thead><tr><th><input type="checkbox" aria-label="현재 목록의 과제를 모두 초안에 포함" checked={tasks.every(taskItem => work.selected.includes(taskItem.id))} onChange={event => setTaskSelection(tasks.map(taskItem => taskItem.id), event.target.checked)} /></th>{taskView === 'priority' ? <><th>운영 항목</th><th>개선 과제명</th></> : <th colSpan="2">세부 과제</th>}<th>연결된 부정 후기 · 항목 내 비중</th><th><span className="sr-only">과제 더보기</span></th></tr></thead>{taskView === 'priority' ? <tbody>{prioritizedTasks.map(taskItem => renderTaskRow(taskItem))}</tbody> : taskGroups.map(group => { const groupIds = group.tasks.map(taskItem => taskItem.id); const groupSelected = groupIds.every(id => work.selected.includes(id)); return <tbody key={group.categoryName}><tr className="wr-task-group-row"><td><input type="checkbox" aria-label={`${group.categoryName} 과제 모두 초안에 포함`} checked={groupSelected} onChange={event => setTaskSelection(groupIds, event.target.checked)} /></td><td colSpan="4"><div className="wr-task-group-title"><strong>{group.categoryName}</strong><span>{group.tasks.length}개 과제</span></div></td></tr>{group.tasks.map(taskItem => renderTaskRow(taskItem, true))}</tbody>})}</table></div>}
         {!tasks.length && <div className="empty-state"><p>아직 연결한 과제가 없습니다. 축제 분석에서 과제를 담아 이 프로젝트에 추가해 보세요.</p>{hasAvailableCandidates && <button className="btn primary" onClick={importTasks}>분석 과제 추가</button>}<AppLink className="btn" href={`/?screen=SCR_02&festival_id=${project.festival_id}`}>축제 분석 보기</AppLink></div>}
       </section>
-      {task && <section className="panel" ref={comparisonRef}><div className="panel-heading"><div><h2>기획서·후기 대조</h2><p className="heading-hint">{task.category_name} · {task.name}</p></div><span className="badge">부정 후기 {task.count}건 · {task.percent}%</span></div><div className="compare-columns"><div className="compare-column"><h3>등록 자료의 관련 내용</h3><p className="wr-compare-hint">이 과제와 같은 운영 항목으로 분류된 내용만 보여줘요.</p>{documentGroups.length ? documentGroups.map((doc, index) => <article className="document-excerpt" key={`${doc.title}-${index}`}><strong title={doc.title}>{doc.title}</strong>{doc.excerpts.length > 1 && <small>관련 조항 {doc.excerpts.length}개</small>}<blockquote>{doc.excerpts[0]}</blockquote></article>) : <div className="empty-state"><p>이 항목에 연결된 운영 자료가 없습니다.</p><button className="btn" onClick={() => navigate('/?screen=SCR_04')}>자료 등록하기</button></div>}</div><div className="compare-column"><h3>방문객 후기 근거</h3><ul className="quote-list">{task.reviews.map(review => <li key={review.review_id}><p>“{review.content}”</p><small>{review.source} · {review.created_at}</small></li>)}</ul>{!task.reviews.length && <p>현재 조회한 표본에 이 문제의 후기 문장이 없습니다.</p>}<button type="button" className="text-button" onClick={() => setEvidence({ topic: task.category_name, tag: task.name, sentiment: '부정', channel: '전체' })}>후기 근거 더 보기 →</button>{evidence && <WorkspaceEvidence festivalId={project.festival_id} initial={evidence} onClose={() => setEvidence(null)} />}</div></div></section>}
+      {task && <section className="panel" ref={comparisonRef}><div className="panel-heading"><div><h2>기획서·후기 대조</h2><p className="heading-hint">{task.category_name} · {task.name}</p></div><span className="badge">부정 후기 {task.count}건 · {task.percent}%</span></div><div className="compare-columns"><div className="compare-column"><h3>등록 자료의 관련 내용</h3><p className="wr-compare-hint">이 과제와 같은 운영 항목으로 분류된 내용만 보여줘요.</p>{documentGroups.length ? documentGroups.map((doc, index) => <article className="document-excerpt" key={`${doc.title}-${index}`}><strong title={doc.title}>{doc.title}</strong>{doc.excerpts.length > 1 && <small>관련 조항 {doc.excerpts.length}개</small>}<blockquote>{doc.excerpts[0]}</blockquote></article>) : <div className="empty-state"><p>이 항목에 연결된 운영 자료가 없습니다.</p><button className="btn" onClick={() => navigate('/?screen=SCR_04')}>자료 등록하기</button></div>}</div><div className="compare-column"><h3>방문객 후기 근거</h3><ul className="quote-list">{task.reviews.map(review => <li key={review.review_id}><p>“{review.content}”</p><small>{review.source} · {review.created_at}</small></li>)}</ul>{!task.reviews.length && <p>현재 조회한 표본에 이 문제의 후기 문장이 없습니다.</p>}<button type="button" className="text-button" onClick={() => setEvidence({ topic: task.category_name, tag: task.name, sentiment: '부정', channel: '전체' })}>후기 근거 더 보기 →</button></div></div></section>}
       <div className="wr-generation"><span>초안에 포함할 과제 <strong>{selected.length}개</strong><small>체크한 과제에 연결된 후기 근거만 사용해 초안을 작성합니다.</small></span><button className="btn primary" disabled={busy || !selected.length} onClick={generate}>{busy ? '초안을 작성하는 중…' : work.draft ? '선택한 과제로 초안 다시 생성 →' : '선택한 과제로 초안 작성 →'}</button></div>
     </DataRefreshFrame>}</div>}
 
-    {step === 'draft' && <section className="panel wr-draft"><div className="panel-heading"><div><h2>개선 기획안 초안</h2><p className="heading-hint">내용을 검토·수정한 후 제안서와 운영계획에 활용하세요.</p></div><div className="wr-actions"><button className="btn" disabled={busy} onClick={() => setStep('compare')}>과제 다시 선택</button>{work.draft && <>{getPlanAccess(user).isEnterprise && <button className="btn wr-request-review" disabled={busy || requestingReview} onClick={requestReview}>{requestingReview ? '요청 중…' : '검토 요청'}</button>}<button className="btn" onClick={copy}>초안 복사</button><button className="btn" onClick={download}>TXT 저장</button><button className="btn" onClick={print}>인쇄·PDF 저장</button></>}</div></div>{work.draft ? <textarea aria-label="개선 기획안 초안 편집" value={work.draft} onChange={event => setWork(previous => ({ ...previous, draft: event.target.value }))} /> : <div className="empty-state"><h3>초안에 포함할 과제를 선택해 주세요.</h3><p>기획서·후기 대조 단계에서 과제를 고른 뒤 초안을 작성할 수 있어요.</p><button className="btn" onClick={() => setStep('compare')}>과제 선택하기</button></div>}<p className="wr-draft-note">과제를 다시 선택해 새로 생성하기 전까지 현재 초안은 그대로 유지됩니다.</p></section>}
+    {evidence && <WorkspaceEvidence key={JSON.stringify(evidence)} festivalId={project.festival_id} initial={evidence} onClose={() => setEvidence(null)} />}
+    {step === 'draft' && <section className="panel wr-draft"><div className="panel-heading"><div><h2>개선 기획안 초안</h2><p className="heading-hint">내용을 검토·수정한 후 제안서와 운영계획에 활용하세요.</p></div><div className="wr-actions"><button className="btn" disabled={busy} onClick={() => setStep('compare')}>과제 다시 선택</button>{work.draft && <>{getPlanAccess(user).isEnterprise && <button className="btn wr-request-review" disabled={busy || requestingReview} onClick={requestReview}>{requestingReview ? '요청 중…' : '검토 요청'}</button>}<button className="btn" onClick={copy}>초안 복사</button><button className="btn" onClick={download}>TXT 저장</button><button className="btn" onClick={print}>인쇄·PDF 저장</button></>}</div></div>{work.draft ? <textarea aria-label="개선 기획안 초안 편집" value={work.draft} onChange={event => setWork(previous => ({ ...previous, draft: event.target.value }))} /> : <div className="empty-state"><h3>초안에 포함할 과제를 선택해 주세요.</h3><p>기획서·후기 대조 단계에서 과제를 고른 뒤 초안을 작성할 수 있어요.</p><button className="btn" onClick={() => setStep('compare')}>과제 선택하기</button></div>}{work.draft && <section className="wr-draft-evidence" aria-label="초안에 연결된 후기">
+      <h3>이 초안에 사용한 후기</h3>
+      <p>후기 코드를 누르면 오른쪽에서 원문과 출처를 확인할 수 있어요.</p>
+      <div className="wr-review-links">{linkedReviewIds.map(id => <button className="btn" type="button" key={id} onClick={() => openDraftReview(id)} aria-label={`${id} 후기 근거 보기`}>{id} ↗</button>)}</div>
+      {!linkedReviewIds.length && <p>초안에 표시된 후기 코드가 없습니다. 아래에서 코드를 검색해 보세요.</p>}
+      <form className="wr-review-search" onSubmit={event => { event.preventDefault(); openDraftReview(reviewCode) }}>
+        <label htmlFor="draft-review-code">후기 코드 검색</label>
+        <div><input id="draft-review-code" value={reviewCode} maxLength={100} onChange={event => { setReviewCode(event.target.value); setReviewCodeError('') }} placeholder="예: REV_SJ_0040" aria-describedby={reviewCodeError ? 'draft-review-code-error' : undefined} /><button className="btn" type="submit">후기 찾기</button></div>
+        {reviewCodeError && <p id="draft-review-code-error" role="alert">{reviewCodeError}</p>}
+        <small>이 프로젝트의 참고 축제에 등록된 후기를 검색합니다.</small>
+      </form>
+    </section>}<p className="wr-draft-note">과제를 다시 선택해 새로 생성하기 전까지 현재 초안은 그대로 유지됩니다.</p></section>}
   </>
 }
