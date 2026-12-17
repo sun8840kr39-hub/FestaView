@@ -32,16 +32,16 @@ export default function AccountMenu({ sidebar = false }) {
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('focusin', outside); document.removeEventListener('keydown', escape) }
   }, [open])
   useLayoutEffect(() => {
-    if (!open || !sidebar) return
-    const anchor = trigger.current?.closest('.sidebar')
+    if (!open) return
+    const anchor = trigger.current?.closest(sidebar ? '.sidebar' : 'header')
     const update = () => {
       const edge = anchor?.getBoundingClientRect()
       const button = trigger.current?.getBoundingClientRect()
       const box = popover.current?.getBoundingClientRect()
       if (!edge || !button || !box) return
       setPosition({
-        left: Math.max(8, Math.min(edge.right + 8, window.innerWidth - box.width - 8)),
-        top: Math.max(8, Math.min(button.bottom - box.height, window.innerHeight - box.height - 8)),
+        left: Math.max(8, Math.min(sidebar ? edge.right + 8 : button.right - box.width, window.innerWidth - box.width - 8)),
+        top: Math.max(8, Math.min(sidebar ? button.bottom - box.height : edge.bottom + 8, window.innerHeight - box.height - 8)),
       })
     }
     update()
@@ -54,11 +54,11 @@ export default function AccountMenu({ sidebar = false }) {
   }, [open, sidebar])
   if (!user) return null
   const go = screen => { setOpen(false); navigate('/?screen=' + screen) }
-  const menu = <section ref={popover} className={`fv-account-popover${sidebar ? ' fv-account-popover-side' : ''}`} style={sidebar ? position : undefined} aria-label="내 계정 메뉴">
+  const menu = <section ref={popover} className={`fv-account-popover fv-account-popover-portal${sidebar ? ' fv-account-popover-side' : ''}`} style={position} aria-label="내 계정 메뉴">
       <div className="fv-account-identity"><strong>{user.name || '사용자'}님 <span className="fv-plan-badge fv-plan-badge-compact" title={planLabel(user)} aria-label={`현재 이용 플랜: ${planLabel(user)}`}>{planBadge(user)}</span></strong><span>{user.org_name || '개인 계정'}</span><span>{user.email || '이메일 정보 없음'}</span></div>
       <button type="button" onClick={() => go('SCR_ACCOUNT')}>내 계정 정보 <span>↗</span></button>
       <button type="button" onClick={() => go('SCR_08')}>이용 플랜 알아보기 <span>→</span></button>
-      <button type="button" onClick={() => { setOpen(false); logout() }}>로그아웃</button>
+      <button type="button" onClick={() => { setOpen(false); navigate('/', { replace: true }); logout() }}>로그아웃</button>
     </section>
   return <div ref={root} className={`fv-account ${sidebar ? 'fv-account-sidebar' : ''}`}>
     <button ref={trigger} type="button" className={sidebar ? 'sidebar-account fv-account-trigger' : 'fv-account-trigger'} onClick={() => setOpen(v => v === currentKey ? null : currentKey)} aria-expanded={open} aria-label="내 계정 정보 열기">
@@ -66,7 +66,7 @@ export default function AccountMenu({ sidebar = false }) {
       <span className={sidebar ? 'sidebar-label' : ''}><strong>{user.name || '사용자'}님</strong>{sidebar && <small>{user.org_name || '로그인 계정'}</small>}</span>
       {!sidebar && <span className="fv-plan-badge fv-plan-badge-compact" aria-label={`현재 이용 플랜: ${planLabel(user)}`} title={planLabel(user)}>{planBadge(user)}</span>}
     </button>
-    {open && (sidebar ? createPortal(menu, document.body) : menu)}
+    {open && createPortal(menu, document.body)}
   </div>
 }
 export function AccountPage() {

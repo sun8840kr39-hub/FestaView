@@ -230,21 +230,37 @@ def register_oauth(app, get_cursor, next_id, public_user, issue_token, token_max
         if not enabled:
             return jsonify({"ok": False, "error": f"{cfg['label']} 로그인이 설정되지 않았습니다"}), 503
 
-        if request.args.get("error"):
-            return jsonify({
-                "ok": False,
-                "error": f"{cfg['label']} 로그인 취소 또는 오류: {request.args.get('error_description') or request.args.get('error')}",
-            }), 400
+        def fail(reason, message, status, next_candidate):
+            # 서명이 확인된 state의 프론트 주소가 있으면 로그인 화면으로 돌려보낸다(상세 오류는 URL에 싣지 않음).
+            target = _safe_frontend_redirect(next_candidate)
+            if target and request.args.get("mode") != "json":
+                current_app.logger.warning("OAuth %s callback failed (%s): %s", provider, reason, message)
+                return redirect(f"{target}#{urlencode({'oauth_error': reason, 'provider': provider})}")
+            return jsonify({"ok": False, "error": message}), status
 
         code = (request.args.get("code") or "").strip()
         raw_state = (request.args.get("state") or "").strip()
+        provider_error = request.args.get("error")
+        if provider_error:
+            try:
+                error_state = _state_serializer().loads(raw_state, max_age=OAUTH_STATE_MAX_AGE)
+            except BadSignature:  # SignatureExpired 포함
+                error_state = {}
+            return fail(
+                "cancelled" if provider_error == "access_denied" else "failed",
+                f"{cfg['label']} 로그인 취소 또는 오류: {request.args.get('error_description') or provider_error}",
+                400,
+                error_state.get("next") if error_state.get("provider") == provider else None,
+            )
         if not code or not raw_state:
             return jsonify({"ok": False, "error": "code와 state 파라미터가 필요합니다"}), 400
 
         try:
             state_data = _state_serializer().loads(raw_state, max_age=OAUTH_STATE_MAX_AGE)
-        except SignatureExpired:
-            return jsonify({"ok": False, "error": "소셜 로그인 요청이 만료되었습니다. 다시 시도해 주세요"}), 400
+        except SignatureExpired as e:
+            # 만료됐어도 서명은 유효하므로 state에 담긴 주소를 사용할 수 있다.
+            expired = _state_serializer().load_payload(e.payload)
+            return fail("expired", "소셜 로그인 요청이 만료되었습니다. 다시 시도해 주세요", 400, expired.get("next"))
         except BadSignature:
             return jsonify({"ok": False, "error": "유효하지 않은 OAuth state 값입니다"}), 400
 
@@ -254,7 +270,7 @@ def register_oauth(app, get_cursor, next_id, public_user, issue_token, token_max
         try:
             profile = exchange_code_for_profile(provider, code, raw_state, _callback_url(provider))
         except RuntimeError as e:
-            return jsonify({"ok": False, "error": str(e)}), 502
+            return fail("failed", str(e), 502, state_data.get("next"))
 
         is_new_user = False
         with get_cursor(commit=True) as cur:

@@ -1,3 +1,4 @@
+import ErrorState from '../components/ErrorState'
 import AnalysisHelp from '../components/AnalysisHelp'
 import { useAuth } from '../services/auth'
 import useRetainedQuery from '../services/useRetainedQuery'
@@ -30,7 +31,7 @@ export default function AnalysisPage({ openRequest }) {
   const [evidence,setEvidence]=useState(() => {try {return JSON.parse(new URLSearchParams(window.location.search).get('evidence'))}catch{return null}})
   const [panel,setPanel]=useState(null)
   const dialog=useRef(null)
-  useEffect(()=>{const controller=new AbortController();getApi('/festivals',controller.signal).then(body=>{setFestivals(body.data);setFestivalId(previous=>body.data.some(item=>item.festival_id===previous)?previous:body.data[0]?.festival_id||'')}).catch(e=>{if(e.name!=='AbortError')setError(e.message)});return()=>controller.abort()},[retry])
+  useEffect(()=>{const controller=new AbortController();getApi('/festivals',controller.signal).then(body=>{setFestivals(body.data);setFestivalId(previous=>body.data.some(item=>item.festival_id===previous)?previous:body.data[0]?.festival_id||'')}).catch(e=>{if(e.name!=='AbortError')setError(e)});return()=>controller.abort()},[retry])
   const analysisQuery=useRetainedQuery(festival_id ? JSON.stringify([festival_id,retry,user?.user_id || null]) : null,async signal=>({...await loadFestivalAnalysis(festival_id,signal),festivalId:festival_id}))
   const loaded=analysisQuery.data
   const displayFestivalId=loaded?.festivalId || festival_id
@@ -47,7 +48,7 @@ export default function AnalysisPage({ openRequest }) {
       {loaded&&<div className="scr02-channel-filter" role="group" aria-label="후기 채널 선택">{['전체',...loaded.available_sources].map(source=><button className={`scr02-channel-chip${channel===source?' active':''}`} type="button" key={source} aria-pressed={channel===source} onClick={()=>setChannel(source)}>{source}<span>{source==='전체'?loaded.summary.overall.total:(loaded.summary.sources?.find(row=>row.source===source)?.total ?? loaded.reviews.filter(row=>row.source===source).length)}</span></button>)}</div>}
       <p className="scr02-channel-note">요약과 차트는 등록된 자료 기준입니다. 채널 선택은 감성 표현과 후기 근거에 적용됩니다. 하단 시기·환경 분석은 전체 실제 축제 기준입니다.</p>{festival?.name === '담양대나무축제' && loaded?.summary.overall.total === 148 && loaded?.summary.overall.negative === 148 && <p className="scr02-channel-note" role="note">현재 담양 자료는 부정으로 선별된 148문장입니다. 표시 비율은 등록된 자료 내 비율이며, 축제 전체 후기의 부정 비율을 의미하지 않습니다.</p>}
     </div></div></div>
-    {(error || analysisQuery.error) && !loaded ? <p role="alert">{error || analysisQuery.error} <button onClick={()=>setRetry(value=>value+1)}>다시 시도</button></p> : !loaded ? <p role="status">분석 자료를 불러오는 중입니다.</p> : <DataRefreshFrame pending={analysisQuery.pending} error={analysisQuery.error} onRetry={analysisQuery.reload}>
+    {(error || analysisQuery.error) && !loaded ? <ErrorState compact error={error || analysisQuery.cause || analysisQuery.error} onRetry={()=>{setError('');setRetry(value=>value+1)}} /> : !loaded ? <p role="status">분석 자료를 불러오는 중입니다.</p> : <DataRefreshFrame pending={analysisQuery.pending} error={analysisQuery.error} onRetry={analysisQuery.reload}>
       <AnalysisSectionNav />
       <div id="analysis-summary" className="fv-analysis-section">
       <AnalysisSummary data={{totalCount:loaded.summary.overall.total,mentionCount:loaded.summary.categories.reduce((sum,row)=>sum+row.total,0),negativeCount:loaded.summary.overall.negative,positiveCount:loaded.summary.overall.positive,showPositive:true}} />

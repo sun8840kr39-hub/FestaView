@@ -1,3 +1,4 @@
+import ErrorState from '../components/ErrorState'
 import ContextTaskList from '../components/ContextTaskList'
 import { useAnalysisBasketSnapshot, connectProjectTasks, disconnectProjectTask, selectedEvidenceRequests } from '../services/analysisBasket'
 import { useEffect, useRef, useState } from 'react'
@@ -120,36 +121,13 @@ function parseAnalysisBaskets(snapshot) {
 }
 
 async function loadFestivalIssueOptions(festivalId, signal) {
-  const groups = new Map()
-  const limit = 100
-  let offset = 0
-  let total = Infinity
-
-  while (offset < total) {
-    const page = await workspaceApi(
-      `/festivals/${encodeURIComponent(festivalId)}/reviews?limit=${limit}&offset=${offset}&sentiment=${encodeURIComponent('부정')}`,
-      { signal }
-    )
-    const rows = Array.isArray(page.data) ? page.data : []
-    total = Number.isFinite(Number(page.total)) ? Number(page.total) : offset + rows.length
-    rows.forEach(row => {
-      const categoryId = row.category_id || 'uncategorized'
-      const tagId = row.tag_id || 'untagged'
-      const id = `${categoryId}:${tagId}`
-      const item = groups.get(id) || {
-        id,
-        category_name: row.category_name || '운영',
-        name: row.tag_name || '태그 미분류',
-        count: 0,
-      }
-      item.count += 1
-      groups.set(id, item)
-    })
-    if (!rows.length) break
-    offset += rows.length
-  }
-
-  return [...groups.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ko'))
+  const summary = await workspaceApi(`/festivals/${encodeURIComponent(festivalId)}/summary`, { signal })
+  return (summary.issues || []).map(issue => ({
+    id: `${issue.category_id}:${issue.tag_id || 'untagged'}`,
+    category_name: issue.category_name || '운영',
+    name: issue.tag_name || '태그 미분류',
+    count: Number(issue.negative) || 0,
+  })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ko'))
 }
 
 function ChoiceChipGroup({
@@ -215,6 +193,7 @@ function readSavedWork(userId, projectId, initialSettings = {}) {
     importedAnalysis: Array.isArray(saved.importedAnalysis) ? saved.importedAnalysis : [],
     statuses: saved.statuses || {},
     draft: typeof saved.draft === 'string' ? saved.draft : '',
+    activeStep: ['upload', 'compare', 'draft'].includes(saved.activeStep) ? saved.activeStep : 'compare',
     actionIds: saved.actionIds || {},
     settings: { ...DEFAULT_SETTINGS, ...(initialSettings || {}), ...(saved.settings || {}) },
   }
@@ -228,6 +207,7 @@ export default function WorkspacePage({ guideOpen, onCloseGuide }) {
   const navigate = useNavigate()
   const project_id = new URLSearchParams(location.search).get('project_id')
   const [projects, setProjects] = useState(null)
+  const [loadFailure, setLoadFailure] = useState(null)
   const [festivals, setFestivals] = useState([])
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -254,10 +234,11 @@ export default function WorkspacePage({ guideOpen, onCloseGuide }) {
       workspaceApi('/festivals', { signal: controller.signal }),
     ]).then(([list, festivalList]) => {
       setError('')
+      setLoadFailure(null)
       setProjects(list.data || [])
       setFestivals(festivalList.data || [])
     }).catch(err => {
-      if (!controller.signal.aborted) setError(err.message)
+      if (!controller.signal.aborted) { setError(err.message); setLoadFailure(err) }
     })
     return () => controller.abort()
   }, [user.user_id, retry])
@@ -418,6 +399,7 @@ export default function WorkspacePage({ guideOpen, onCloseGuide }) {
   const selectedIssueCount = issueOptions.filter(issue => selectedIssues.includes(issue.id)).length
   const allIssuesSelected =
     issueOptions.length > 0 && issueOptions.every(issue => selectedIssues.includes(issue.id))
+  if (!projects && loadFailure) return <ErrorState compact error={loadFailure} onRetry={() => { setLoadFailure(null); setError(''); setRetry(value => value + 1) }} />
   return <div className="fv-workroom">
     {guideOpen && <div className="wr-help-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onCloseGuide() }}>
       <section className="wr-help-dialog" role="dialog" aria-modal="true" aria-labelledby="workspace-guide-title">
@@ -694,7 +676,7 @@ export default function WorkspacePage({ guideOpen, onCloseGuide }) {
         <label><span className="sr-only">프로젝트 전환</span><select value={project_id} onChange={event => openProject(event.target.value)}>{projects.map(item => <option key={item.project_id} value={item.project_id}>{item.title}</option>)}</select></label>
       </div>
       <Workroom key={`${user.user_id}:${project_id}`} project={project} user={user} />
-    </> : <section className="panel empty-state"><h2>내 프로젝트 목록에서 프로젝트를 선택해 주세요.</h2><button className="btn" onClick={() => navigate('/?screen=SCR_04')}>프로젝트 목록으로</button></section> : <>
+    </> : <ErrorState compact kind="project" onBack={() => navigate('/?screen=SCR_04')} backLabel="프로젝트 목록으로" /> : <>
       <div className="wr-list-heading"><h2>기존 프로젝트 이어서 작업 <span>{projects.length}</span></h2></div>
       {projects.length ? <div className="wr-project-scroll" tabIndex="0" aria-label="기존 프로젝트 목록. 가로로 스크롤할 수 있습니다."><div className="wr-project-grid">{projects.map(item => {
         const saved = readSavedWork(user.user_id, item.project_id, item.event_conditions)
@@ -797,7 +779,12 @@ export function Workroom({ project, user }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [revision, setRevision] = useState(0)
-  const [step, setStep] = useState('compare')
+  const [step, setStepState] = useState(() => work.activeStep || 'compare')
+  const setStep = next => {
+    if (!['upload', 'compare', 'draft'].includes(next)) return
+    setStepState(next)
+    setWork(previous => ({ ...previous, activeStep: next }))
+  }
   const [active, setActive] = useState('')
   const [taskView, setTaskView] = useState('priority')
   const [openTaskMenuId, setOpenTaskMenuId] = useState('')
@@ -1146,7 +1133,7 @@ export function Workroom({ project, user }) {
   <small className="wr-drop-hint">PDF · HWPX · TXT / 최대 10MB</small>
 </label>
       <label>또는 운영 내용 직접 입력<textarea rows={7} value={docText} disabled={busy} onChange={event => { setDocText(event.target.value); setFile(null); if (fileInput.current) fileInput.current.value = '' }} placeholder="주차·대기 줄·먹거리·부스 운영 계획을 입력해 주세요." /></label>
-      <small>등록 자료는 같은 축제의 다른 프로젝트 대조에도 활용됩니다.</small><div className="wr-actions"><button className="btn primary" disabled={busy || (!file && !docText.trim())}>{busy ? '자료를 등록하는 중…' : '자료 등록하고 대조하기'}</button></div>
+      <small>등록 자료는 현재 프로젝트에만 저장되며, 이 프로젝트의 후기 대조와 초안 작성에 활용됩니다.</small><div className="wr-actions"><button className="btn primary" disabled={busy || (!file && !docText.trim())}>{busy ? '자료를 등록하는 중…' : '자료 등록하고 대조하기'}</button></div>
     </form>}
 
     {step === 'compare' && (!data ? <p role="status">문서와 후기 근거를 불러오는 중입니다.</p> : <>

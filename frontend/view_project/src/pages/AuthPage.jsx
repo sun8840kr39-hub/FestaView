@@ -38,6 +38,12 @@ export default function AuthPage({ mode = 'login' }) {
     callbackStarted.current=true
     finishSocialLogin().then(path=>navigate(path,{replace:true})).catch(e=>{setNotice(e.message);setSocialBusy(false)})
   },[navigate])
+  useEffect(()=>{
+    // Back from the provider restores this page as it was left, with the buttons still locked.
+    const unlock=event=>{if(event.persisted)setSocialBusy(false)}
+    window.addEventListener('pageshow',unlock)
+    return()=>window.removeEventListener('pageshow',unlock)
+  },[])
   const socialLogin=async(provider,label)=>{
     if(socialBusy||submitting)return
     if(!providers?.[provider]?.enabled){setNotice(`${label} 로그인은 아직 설정되지 않았습니다. 이메일 로그인을 이용해 주세요.`);return}

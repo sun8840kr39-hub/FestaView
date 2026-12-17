@@ -11,3 +11,10 @@
 .fv-account-popover{box-sizing:border-box;line-height:1.5}.fv-account-identity strong{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:13px}.fv-account-identity{margin-bottom:6px}
 
 .fv-plan-badge{background:#f1eaff;color:#7440bd;font-weight:500;border-radius:5px;padding:2px 7px;line-height:1.6}.fv-plan-badge.fv-plan-badge-compact{font-size:10px;letter-spacing:.1px;background:#f1eaff;color:#7440bd;font-weight:500;padding:2px 7px;white-space:nowrap}
+
+/* Both menus render outside header/sidebar layout and share one stable style. */
+.fv-account-popover.fv-account-popover-portal{position:fixed;right:auto;bottom:auto;max-height:calc(100dvh - 16px);overflow-y:auto;font-size:13px;font-family:inherit;z-index:1200}
+.fv-account-popover.fv-account-popover-portal>button{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:44px;padding:12px;border:0;border-radius:6px;background:#fff;color:#252333;font:inherit;font-size:13px;line-height:1.5;text-align:left;cursor:pointer}
+.fv-account-popover.fv-account-popover-portal>button:hover{background:#f6f2fc}
+.fv-home-header .fv-account .fv-account-trigger:focus:not(:focus-visible),.workspace-topbar .fv-account .fv-account-trigger:focus:not(:focus-visible){outline:none;box-shadow:none}
+.fv-home-header .fv-account .fv-account-trigger:focus-visible,.workspace-topbar .fv-account .fv-account-trigger:focus-visible{outline:1px solid #a981de;outline-offset:2px;border-radius:6px}

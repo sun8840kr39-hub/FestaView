@@ -1,3 +1,4 @@
+import ErrorState from './components/ErrorState'
 import AccountMenu, { AccountPage } from './components/AccountMenu'
 import WorkspacePage from './pages/WorkspacePage'
 import { useWorkspaceAccess } from './services/WorkspaceAccess'
@@ -24,7 +25,7 @@ const App = () => {
   const screen = new URLSearchParams(location.search).get('screen')
   const isWorkspace = ['SCR_04', 'SCR_05'].includes(screen)
   useEffect(() => {
-    if (isWorkspace && status !== 'checking' && !user && !location.pathname.startsWith('/auth/')) {
+    if (isWorkspace && status === 'anonymous' && !user && !location.pathname.startsWith('/auth/')) {
       requestWorkspace(location.pathname + location.search + location.hash, { direct: true })
     }
   }, [isWorkspace, status, user, location.pathname, location.search, location.hash, requestWorkspace])
@@ -45,8 +46,10 @@ const App = () => {
 return () => window.removeEventListener('keydown', handleKey)
   }, [])
 
+  if (!['/', '/auth/login', '/auth/signup'].includes(location.pathname) || (location.pathname === '/' && screen && !['SCR_01', 'SCR_02', 'SCR_04', 'SCR_05', 'SCR_08', 'SCR_ACCOUNT'].includes(screen))) return <><HomeHeader /><ErrorState kind={404} /></>
   if (location.pathname === '/auth/login') return <AuthPage key="login" />
   if (location.pathname === '/auth/signup') return <AuthPage key="signup" mode="signup" />
+  if ((isWorkspace || screen === 'SCR_ACCOUNT') && status === 'unavailable') return <><HomeHeader /><ErrorState kind="offline" onRetry={() => initializeAuth()} /></>
   if (isWorkspace && status === 'checking') return <p role="status">로그인 정보를 확인하는 중입니다.</p>
   if (isWorkspace && !user) return <><HomeHeader /><HomePage /></>
   if (screen !== 'SCR_02' && !isWorkspace) {

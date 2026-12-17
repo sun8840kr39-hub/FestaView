@@ -18,7 +18,7 @@ export async function initializeAuth() {
   if (pending) return pending
   const token = readToken()
   if (!token) { emit({ user: null, status: 'anonymous' }); return }
-  pending = authRequest('me').then(data => emit({ user: data.user, status: 'authenticated' })).catch(error => {
+  pending = authRequest('me', { token }).then(data => { if (readToken() === token) emit({ user: data.user, status: 'authenticated' }) }).catch(error => {
     if (error.status === 401) logout()
     else { emit({ user: null, status: 'unavailable' }); pending = null }
   })

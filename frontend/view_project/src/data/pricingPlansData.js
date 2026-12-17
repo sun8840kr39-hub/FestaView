@@ -3,6 +3,7 @@ export default {
   "plans": [
     {
       "name": "무료 체험",
+      "englishName": "Free",
       "icon": "video",
       "isFeatured": false,
       "badge": "",
@@ -34,6 +35,7 @@ export default {
     },
     {
       "name": "프로젝트 이용",
+      "englishName": "Project",
       "icon": "folder",
       "isFeatured": true,
       "badge": "행사 한 건 이용",
@@ -68,6 +70,7 @@ export default {
     },
     {
       "name": "정기 구독",
+      "englishName": "Pro",
       "icon": "grid",
       "isFeatured": false,
       "badge": "여러 행사 정기 이용",
@@ -102,6 +105,7 @@ export default {
     },
     {
       "name": "기업 맞춤",
+      "englishName": "Enterprise",
       "icon": "building",
       "isFeatured": false,
       "badge": "",

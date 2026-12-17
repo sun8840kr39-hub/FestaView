@@ -179,3 +179,4 @@
   .fv-pricing-plans .plan-badge { left: 25px; }
   .fv-pricing-plans .plan-card { padding-top: 32px; }
 }
+.fv-pricing-plans .plan-title{display:flex;align-items:center;flex-wrap:wrap;gap:7px 9px}.fv-pricing-plans .plan-english-name{display:inline-block;padding:2px 7px;border-radius:5px;background:#f1eaff;color:#7440bd;font-size:10px;font-weight:500;letter-spacing:.1px;line-height:1.6;white-space:nowrap}

@@ -14,7 +14,7 @@ export async function workspaceApi(path, { method = 'GET', body, form, signal, t
       ...(form ? { body: form } : body ? { body: JSON.stringify(body) } : {}),
     })
     const data = await response.json()
-    if (!response.ok || data.ok === false) throw new Error(data.error || '요청을 처리하지 못했습니다.')
+    if (!response.ok || data.ok === false) { const error = new Error(data.error || '요청을 처리하지 못했습니다.'); error.status = response.status; throw error }
     return data
   } catch (error) {
     if (error.name === 'AbortError' && !signal?.aborted) throw new Error('응답 시간이 길어지고 있습니다. 잠시 후 다시 확인해 주세요.')
@@ -40,26 +40,24 @@ export function comparisonTasks(data) {
 
 export async function loadWorkspaceComparison(project, signal) {
   const data = await workspaceApi(`/projects/${encodeURIComponent(project.project_id)}/compare?sample=20&sentiment=${encodeURIComponent('부정')}`, { signal })
+  const summary = await workspaceApi(`/festivals/${encodeURIComponent(project.festival_id)}/summary`, { signal })
   const reviews = []
+  let limited = false
   let total = Infinity
   for (let offset = 0; offset < total; offset += 100) {
     const page = await workspaceApi(`/festivals/${encodeURIComponent(project.festival_id)}/reviews?limit=100&offset=${offset}&sentiment=${encodeURIComponent('부정')}`, { signal })
     total = page.total
     reviews.push(...page.data)
+    if (page.review_limited || page.guest_limited) { limited = true; break }
   }
-  if (new Set(reviews.map(row => row.review_id)).size !== total) throw new Error('조회 중 후기 자료가 변경됐습니다. 다시 불러와 주세요.')
-  // The comparison API returns only three tags and twenty samples per category.
-  // Use the review endpoint so saved issues beyond that sample remain available.
+  if (new Set(reviews.map(row => row.review_id)).size !== (limited ? Math.min(total, 10) : total)) throw new Error('조회 중 후기 자료가 변경됐습니다. 다시 불러와 주세요.')
+  // Aggregate all issues independently from plan-limited review samples.
   data.categories = data.categories.map(category => {
     const categoryReviews = reviews.filter(row => row.category_id === category.category_id)
-    const grouped = new Map()
-    categoryReviews.forEach(row => {
-      const tag_id = row.tag_id || 'untagged'
-      const tag = grouped.get(tag_id) || { tag_id, tag_name: row.tag_name || '태그 미분류', count: 0 }
-      tag.count++
-      grouped.set(tag_id, tag)
-    })
-    return { ...category, reviews: categoryReviews.map(row => ({ ...row, tag_id: row.tag_id || 'untagged' })), top_negative_tags: [...grouped.values()].sort((a, b) => b.count - a.count) }
+    const tags = (summary.issues || []).filter(issue => issue.category_id === category.category_id).map(issue => ({
+      tag_id: issue.tag_id || 'untagged', tag_name: issue.tag_name || '태그 미분류', count: issue.negative,
+    }))
+    return { ...category, reviews: categoryReviews.map(row => ({ ...row, tag_id: row.tag_id || 'untagged' })), top_negative_tags: tags.sort((a, b) => b.count - a.count) }
   })
   return data
 }

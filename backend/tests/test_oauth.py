@@ -163,6 +163,27 @@ class OAuthTests(unittest.TestCase):
                 self.assertIn("token", frag)
                 self.assertEqual(frag["provider"][0], "kakao")
 
+    def test_callback_failures_return_to_frontend(self):
+        env = {"NAVER_CLIENT_ID": "n-id", "NAVER_CLIENT_SECRET": "n-sec", "FRONTEND_OAUTH_REDIRECT_URL": ""}
+        login_url = "/api/auth/oauth/naver/login?mode=json&next=http://localhost:5173/auth/login?oauth_flow=f1"
+        callback = "/api/auth/oauth/naver/callback"
+
+        def check(res, reason):
+            self.assertEqual(res.status_code, 302)
+            parsed = urlparse(res.headers["Location"])
+            self.assertEqual((parsed.netloc, parsed.path, parsed.query), ("localhost:5173", "/auth/login", "oauth_flow=f1"))
+            self.assertEqual(parse_qs(parsed.fragment), {"oauth_error": [reason], "provider": ["naver"]})
+
+        with patch.dict(os.environ, env, clear=False):
+            state = parse_qs(urlparse(self.oauth_client.get(login_url).get_json()["authorize_url"]).query)["state"][0]
+            check(self.oauth_client.get(f"{callback}?error=access_denied&state={state}"), "cancelled")
+            with patch.object(oauth_mod, "exchange_code_for_profile", side_effect=RuntimeError("secret detail")):
+                check(self.oauth_client.get(f"{callback}?code=x&state={state}"), "failed")
+            with patch.object(oauth_mod, "OAUTH_STATE_MAX_AGE", -1):
+                check(self.oauth_client.get(f"{callback}?code=x&state={state}"), "expired")
+            # 서명이 깨진 state로는 어디로도 이동시키지 않음
+            self.assertEqual(self.oauth_client.get(f"{callback}?error=access_denied&state=tampered").status_code, 400)
+
     def test_normalize_profile_without_email_kakao(self):
         prof = oauth_mod._normalize_profile("kakao", {"id": 12345, "properties": {"nickname": "홍길동"}})
         self.assertEqual(prof["email"], "kakao_12345@oauth.festaview.local")

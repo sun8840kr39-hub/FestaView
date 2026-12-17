@@ -23,7 +23,7 @@ export default function PricingPlans({ data = defaults, onInquiry }) {
     <h2 className="sr-only">{data.sectionTitle}</h2>
     <div className="plans-grid">{data.plans.map(plan => <article className={`plan-card${plan.isFeatured ? ' featured' : ''}`} key={plan.name}>
       {plan.badge && <span className="plan-badge">{plan.badge}</span>}
-      <div className="plan-heading"><div className="plan-title-row"><h3 className="plan-title">{plan.name}</h3><PlanIcon name={plan.icon} /></div><p className="plan-audience">{plan.audience}</p></div>
+      <div className="plan-heading"><div className="plan-title-row"><h3 className="plan-title">{plan.name}{plan.englishName && <span className="plan-english-name" lang="en">{plan.englishName}</span>}</h3><PlanIcon name={plan.icon} /></div><p className="plan-audience">{plan.audience}</p></div>
       <div className="plan-price"><strong className="price">{plan.price}</strong>{plan.priceNote && <p className="price-note">{plan.priceNote}</p>}</div>
       <p className="plan-description">{plan.description}</p>
       {plan.buttonLink?.value ? <AppLink className={`button button-${plan.buttonStyle} plan-button`} href={plan.buttonLink.value}>{plan.buttonLabel}{plan.showArrow && <Arrow />}</AppLink> : <button className={`button button-${plan.buttonStyle} plan-button`} type="button" onClick={() => inquire(plan)}>{plan.buttonLabel}{plan.showArrow && <Arrow />}</button>}
