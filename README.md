@@ -12,8 +12,8 @@
 | 영역 | 화면 | 핵심 구현 내용 |
 |---|---|---|
 | **대시보드 · 축제 분석** | `SCR_01 ~ 03` | • 실제 축제(상주 3종 · 담양 1종) ↔ 가상 데모(4종) 전환 조회<br>• 4대 운영항목 · 12개 세부 태그 · 4개 채널 다중 필터 & 모수 병기 차트<br>• **감성 표현 워드클라우드**(`/terms`) · **JS UTF-16 형광펜 원문 하이라이트**(`highlights`)<br>• **개최일 대조(전·중·후·비시즌·미상) · 시간대/연휴/날씨 이슈**(`/timing`) · **4계절 감성 비교**(`/analytics/seasons`)<br>• 비로그인 후기 10건 제한 게이트 (`guest_limited: true`) |
-| **내 축제 작업실 · AI 초안** | `SCR_04 ~ 05` | • 프로젝트 CRUD(생성 · 이름/단계 수정 · 복제 · 삭제) 및 **프로젝트 전용 문서 격리**(`official_docs.project_id`)<br>• 공식문서 업로드(`PDF · HWPX · TXT` + 직접 입력) → **개인정보(PII) 자동 마스킹** 및 **`finally` 원본 즉시 삭제**<br>• 공식 조항 ↔ 선택된 부정 후기 근거 기반 **Claude LLM + 기본 템플릿 Fallback** 보완 초안 생성 (`evidence_selection.py`)<br>• 초안 편집본(`edited_draft`) · 검토 상태(`검토전|검토중|확정`) · 초안 포함 여부 저장 및 **다른 브라우저 재로그인 복원** |
-| **인증 · 접근 제어 · 요금제** | `SCR_06 ~ 08` | • **4종 로그인 실검증 완료:** 이메일(`scrypt` 해시 · 서명 Bearer 토큰) + **카카오 · 네이버 · 구글 OAuth 2.0** (`oauth.py`)<br>• 작업실 API 전체 로그인 필수(`401`) + 본인 소유권 검사(`403` 차단)<br>• 이용 가이드(`SCR_06`) 및 B2B 요금제 안내(`SCR_08`) |
+| **내 축제 작업실 · AI 초안 · Enterprise 협업** | `SCR_04 ~ 05` | • 프로젝트 CRUD(생성 · 이름/단계 수정 · 복제 · 삭제) 및 **프로젝트 전용 문서 격리**(`official_docs.project_id`)<br>• 공식문서 업로드(`PDF · HWPX · TXT` + 직접 입력) → **개인정보(PII) 자동 마스킹** 및 **`finally` 원본 즉시 삭제**<br>• 공식 조항 ↔ 선택된 부정 후기 근거 기반 **Claude LLM + 기본 템플릿 Fallback** 보완 초안 생성 (`evidence_selection.py`)<br>• 초안 편집본(`edited_draft`) · 검토 상태(`작성 중|검토 요청|보완 요청|승인`) · 초안 포함 여부 저장 및 **다른 브라우저 재로그인 복원**<br>• **Enterprise 협업 (`collaboration.py`):** 조직·팀원 초대/수락, 역할별 권한(`admin|editor|viewer`), 초안 검토·승인·의견, 변경 이력 및 재생성 전 자동 버전 백업·복원 |
+| **인증 · 접근 제어 · 요금제** | `SCR_06 ~ 08` | • **4종 로그인 실검증 완료:** 이메일(`scrypt` 해시 · 서명 Bearer 토큰) + **카카오 · 네이버 · 구글 OAuth 2.0** (`oauth.py`)<br>• 작업실 API 전체 로그인 필수(`401`) + **역할 기반 권한 검사**(`admin|editor|viewer`, 열람자 수정/삭제 `403`, 승인 우회 `409` 차단)<br>• 이용 가이드(`SCR_06`) 및 B2B 요금제(`Free` · `Pro 단건(SINGLE)` · `Pro 정기(RECURRING)` · `Enterprise`, `subscription_mode` 지원) |
 
 ---
 
@@ -23,7 +23,7 @@
 |---|---|
 | **Frontend** | `React + Vite` (`frontend/view_project`, SPA), `HTML5 / CSS3 / JavaScript` (`workspace.html`), `1440px` 반응형 디자인 시스템 |
 | **Backend** | `Python 3`, `Flask`, `flask-cors`, `PyMySQL`, `itsdangerous`, `pypdf`, 표준 `zipfile · xml.etree.ElementTree` (HWPX) |
-| **Database** | **`MySQL 8.0`** (소문자 10개 정규화 테이블 · 94개 컬럼 전 컬럼 `COMMENT` 적용, `utf8mb4` · InnoDB, 학원 공용 DB 구축 완료) |
+| **Database** | **`MySQL 8.0`** (소문자 **총 16개 정규화 테이블**: 기존 10테이블 + Enterprise 협업 6테이블, `utf8mb4` · InnoDB, 학원 공용 DB `01~20 SQL` 구축 완료) |
 | **텍스트 마이닝 · 감성분석** | KNU 5단계(`+2 / +1 / 0 / -1 / -2`) 기반 **축제 도메인 감성 사전 `KNU-5pt-v1.4` (132개 규칙)**, 부분 문자열 오매칭 방지, 이중부정 반전, 팁·사전안내 중립예외(실제 불만 가드), **층화 100문장 검증셋** |
 | **AI / OAuth / 보안** | `Claude API` (Structured Outputs) + 템플릿 Fallback, Google·Kakao·Naver OAuth 2.0, PII 자동 마스킹 · 업로드 원본 즉시 삭제 · `.env` 분리 |
 
@@ -35,13 +35,13 @@
 [React + Vite SPA (view_project) / workspace.html]
           │  HTTP/JSON REST API · Multipart FormData · Authorization: Bearer
           ▼
-[Python Flask API Server (app.py · oauth.py · analytics.py · evidence_selection.py)]
-          ├──▶ [MySQL 8.0 공용 DB]  (정규화 10테이블 · 94컬럼 · 01~19 SQL · 1,366건)
+[Python Flask API Server (app.py · oauth.py · analytics.py · collaboration.py · evidence_selection.py)]
+          ├──▶ [MySQL 8.0 공용 DB]  (정규화 16테이블 · 01~20 SQL · 1,366건)
           ├──▶ [KNU 5단계 감성 엔진] (v1.4 132규칙 · JS UTF-16 형광펜 · 워드클라우드 · 4계절 분석)
           └──▶ [Claude LLM / Fallback · Google/Kakao/Naver OAuth · 나라장터 공식문서]
 ```
 
-- **4대 보안 원칙:** ① 업로드 원본 파일 `finally: os.remove()` 즉시 삭제 ② 전화번호·이메일·주민번호 자동 마스킹 ③ `.env` 환경변수 분리(`.gitignore`, GitHub 미노출) ④ 작업실 API 토큰 인증(`401`) 및 본인 소유권 검사(`403`)
+- **4대 보안 원칙:** ① 업로드 원본 파일 `finally: os.remove()` 즉시 삭제 ② 전화번호·이메일·주민번호 자동 마스킹 ③ `.env` 환경변수 분리(`.gitignore`, GitHub 미노출) ④ 작업실 API 토큰 인증(`401`) 및 역할 기반 접근 제어(`admin|editor|viewer`, `403`/`409`)
 
 ---
 
@@ -77,14 +77,15 @@ FestaView/
 │   ├── app.py                        # Flask REST API 메인 서버 (인증·조회·작업실 CRUD·HWPX/PII·AI 초안)
 │   ├── oauth.py                      # 구글 · 카카오 · 네이버 OAuth 2.0 소셜 로그인 Blueprint
 │   ├── analytics.py                  # JS UTF-16 형광펜 · 오매칭 방지 · 워드클라우드 · 개최시기 · 4계절 API
+│   ├── collaboration.py              # Enterprise 협업 Blueprint (조직·팀원·역할권한·초안검토·이력·버전복원)
 │   ├── evidence_selection.py         # 선택 근거 기반 AI 초안 프롬프트 범위 검증 모듈
-│   ├── API_SPEC.md                   # 프론트 연동용 전체 REST API 명세서 (v1.5)
+│   ├── API_SPEC.md                   # 프론트 연동용 전체 REST API 명세서 (v1.6)
 │   ├── README.md                     # 백엔드 상세 실행 · 테스트 가이드
-│   ├── 01_*.sql ~ 19_*.sql           # MySQL 8.0 10테이블·94컬럼 스키마 · 데이터 · 마이그레이션 SQL (v1.4 확정)
+│   ├── 01_*.sql ~ 20_*.sql           # MySQL 8.0 총 16테이블 스키마 · 데이터 · 협업 마이그레이션 SQL (01~20 공용 DB 적용 완료)
 │   ├── setup_db.py / run_hwpx_demo.py
 │   ├── 1_패키지설치_및_DB구축.bat / 2_서버실행.bat / 3_HWPX_업로드_시연.bat
 │   ├── analysis/                     # KNU 감성 사전(v1.4 132규칙) · 상주/담양 파이프라인 · 100문장 검증셋 · 리포트
-│   ├── tests/                        # 단위 테스트 4종 (27개 테스트 전체 통과)
+│   ├── tests/                        # 단위 테스트 6종 (40개 테스트 전체 통과)
 │   └── sample_docs/                  # 나라장터 실제 HWPX 시연 샘플
 └── frontend/
     ├── view_project/                 # React + Vite 메인 웹앱 (SCR_01~08)
@@ -103,7 +104,7 @@ FestaView/
    pip install -r requirements.txt
    python app.py
    ```
-   > ⚠️ 학원 공용 DB에는 `01~19 SQL`이 이미 반영되어 있습니다. 공용 DB 연결 상태에서는 `1_패키지설치_및_DB구축.bat` 및 `01_create_tables.sql`을 실행하지 마세요.
+   > ⚠️ 학원 공용 DB에는 `01~20 SQL`이 이미 반영되어 있습니다. 공용 DB 연결 상태에서는 `1_패키지설치_및_DB구축.bat` 및 `01_create_tables.sql`을 실행하지 마세요.
 
 ### ② 프론트엔드 실행 (`http://127.0.0.1:5173`)
 ```bat
@@ -112,7 +113,7 @@ npm install
 npm run dev
 ```
 
-### ③ 백엔드 자동 단위 테스트 (`27 / 27` 통과)
+### ③ 백엔드 자동 단위 테스트 (`40 / 40` 통과)
 ```bat
 cd backend
 python -m unittest discover -s tests -v
@@ -126,10 +127,10 @@ python -m unittest discover -s tests -v
 |---|---|
 | **이가영** *(팀장)* | 기획 · UI/UX · 프론트엔드(`React + Vite`) · 일정 관리 |
 | **신윤주** | 기획 · UI/UX · 프론트엔드(`React + Vite` · `workspace.html`) |
-| **박시윤** | 데이터 수집 · 전처리 · 백엔드 · MySQL DB 설계/연동 · `analysis_runs` · 카카오 OAuth 검증 |
-| **이종혁** | 텍스트 마이닝 · KNU 감성분석(`v1.4` 132규칙 · 100문장 검증 · 상주/담양) · 백엔드(`oauth.py` · `analytics.py` · HWPX/보안 · 권한) · 문서 |
+| **박시윤** | 데이터 수집 · 전처리 · 백엔드 · MySQL DB 설계/연동(`01~20 SQL`) · 작업실 권한 연결 · `analysis_runs` · 카카오 OAuth 검증 |
+| **이종혁** | 텍스트 마이닝 · KNU 감성분석(`v1.4` 132규칙 · 100문장 검증 · 상주/담양) · 백엔드(`oauth.py` · `analytics.py` · `collaboration.py` · HWPX/보안) · 문서 |
 
 - **Git 협업 규칙:** 작업 전 `git pull origin main`, 프론트(`frontend/`)와 백엔드(`backend/`)·기능별 Blueprint 모듈 분리로 충돌 최소화, 커밋 컨벤션(`feat:` / `fix:` / `docs:` / `chore:`) 준수
 - **보안 수칙:** `.env` 파일(DB 접속 정보 · 비밀번호 · API/OAuth 키) 및 개인정보 포함 원본 데이터는 절대 GitHub에 업로드하지 않습니다.
 
-> 상세 API 문서는 [backend/API_SPEC.md](./backend/API_SPEC.md)(v1.5), 백엔드 상세 가이드는 [backend/README.md](./backend/README.md)를 참고하세요.
+> 상세 API 문서는 [backend/API_SPEC.md](./backend/API_SPEC.md)(v1.6), 백엔드 상세 가이드는 [backend/README.md](./backend/README.md)를 참고하세요.

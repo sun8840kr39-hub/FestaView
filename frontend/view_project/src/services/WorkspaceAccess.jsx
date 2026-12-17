@@ -6,7 +6,7 @@ import WorkspaceInvitation from '../components/WorkspaceInvitation'
 
 const AccessContext=createContext(null)
 export function isWorkspaceDestination(value) {
-  try {const url=new URL(value,window.location.origin);return url.origin===window.location.origin&&['SCR_04','SCR_05'].includes(url.searchParams.get('screen'))&&!url.pathname.startsWith('/auth/')}
+  try {const url=new URL(value,window.location.origin);return url.origin===window.location.origin&&['SCR_04','SCR_05','SCR_COLLAB'].includes(url.searchParams.get('screen'))&&!url.pathname.startsWith('/auth/')}
   catch{return false}
 }
 export function WorkspaceAccessProvider({children}) {

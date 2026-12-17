@@ -184,6 +184,32 @@ class OAuthTests(unittest.TestCase):
             # 서명이 깨진 state로는 어디로도 이동시키지 않음
             self.assertEqual(self.oauth_client.get(f"{callback}?error=access_denied&state=tampered").status_code, 400)
 
+    def test_callback_errors_redirect_to_frontend(self):
+        """취소·교환 실패는 JSON 화면 대신 프론트로 #oauth_error= 를 돌려보낸다."""
+        env = {"NAVER_CLIENT_ID": "n-id", "NAVER_CLIENT_SECRET": "n-sec", "FRONTEND_OAUTH_REDIRECT_URL": ""}
+        nxt = "http://localhost:5173/auth/login?oauth_flow=abc"
+        with patch.dict(os.environ, env, clear=False):
+            login_res = self.oauth_client.get("/api/auth/oauth/naver/login?mode=json&next=" + nxt.replace("?", "%3F").replace("=", "%3D"))
+            state = parse_qs(urlparse(login_res.get_json()["authorize_url"]).query)["state"][0]
+
+            cancel = self.oauth_client.get(f"/api/auth/oauth/naver/callback?error=access_denied&state={state}")
+            self.assertEqual(cancel.status_code, 302)
+            loc = urlparse(cancel.headers["Location"])
+            self.assertEqual((loc.netloc, loc.path, loc.query), ("localhost:5173", "/auth/login", "oauth_flow=abc"))
+            frag = parse_qs(loc.fragment)
+            self.assertNotIn("token", frag)
+            self.assertEqual(frag["oauth_error"][0], "cancelled")
+            self.assertEqual(frag["provider"][0], "naver")
+
+            with patch.object(oauth_mod, "exchange_code_for_profile", side_effect=RuntimeError("HTTP 401: secret")):
+                failed = self.oauth_client.get(f"/api/auth/oauth/naver/callback?code=x&state={state}")
+            self.assertEqual(failed.status_code, 302)
+            msg = parse_qs(urlparse(failed.headers["Location"]).fragment)["oauth_error"][0]
+            self.assertNotIn("secret", msg)  # 제공자 원문 오류는 로그에만 남김
+
+            # state가 없거나 위조되면 돌려보낼 곳을 믿을 수 없으므로 JSON 400 유지
+            self.assertEqual(self.oauth_client.get("/api/auth/oauth/naver/callback?error=access_denied").status_code, 400)
+
     def test_normalize_profile_without_email_kakao(self):
         prof = oauth_mod._normalize_profile("kakao", {"id": 12345, "properties": {"nickname": "홍길동"}})
         self.assertEqual(prof["email"], "kakao_12345@oauth.festaview.local")

@@ -1,5 +1,6 @@
 import { getAuthToken } from './auth'
 
+
 export async function workspaceApi(path, { method = 'GET', body, form, signal, timeout = 15000 } = {}) {
   const controller = new AbortController()
   const abort = () => controller.abort()
@@ -41,17 +42,16 @@ export function comparisonTasks(data) {
 export async function loadWorkspaceComparison(project, signal) {
   const data = await workspaceApi(`/projects/${encodeURIComponent(project.project_id)}/compare?sample=20&sentiment=${encodeURIComponent('부정')}`, { signal })
   const summary = await workspaceApi(`/festivals/${encodeURIComponent(project.festival_id)}/summary`, { signal })
-  const reviews = []
-  let limited = false
-  let total = Infinity
-  for (let offset = 0; offset < total; offset += 100) {
+  const first = await workspaceApi(`/festivals/${encodeURIComponent(project.festival_id)}/reviews?limit=100&offset=0&sentiment=${encodeURIComponent('부정')}`, { signal })
+  const reviews = [...first.data]
+  const isLimited = first.review_limited || first.guest_limited
+  for (let offset = 100; offset < first.total && !isLimited; offset += 100) {
     const page = await workspaceApi(`/festivals/${encodeURIComponent(project.festival_id)}/reviews?limit=100&offset=${offset}&sentiment=${encodeURIComponent('부정')}`, { signal })
-    total = page.total
     reviews.push(...page.data)
-    if (page.review_limited || page.guest_limited) { limited = true; break }
   }
-  if (new Set(reviews.map(row => row.review_id)).size !== (limited ? Math.min(total, 10) : total)) throw new Error('조회 중 후기 자료가 변경됐습니다. 다시 불러와 주세요.')
-  // Aggregate all issues independently from plan-limited review samples.
+  const expected = isLimited ? Math.min(first.limit, first.total) : first.total
+  if (new Set(reviews.map(row => row.review_id)).size !== expected) throw new Error('조회 중 후기 자료가 변경됐습니다. 다시 불러와 주세요.')
+  // Keep complete issue counts independent from plan-limited review samples.
   data.categories = data.categories.map(category => {
     const categoryReviews = reviews.filter(row => row.category_id === category.category_id)
     const tags = (summary.issues || []).filter(issue => issue.category_id === category.category_id).map(issue => ({

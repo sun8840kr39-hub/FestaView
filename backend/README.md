@@ -1,23 +1,25 @@
 # FestaView Backend — Flask + MySQL 8.0
 
-> 전체 API 엔드포인트 · 권한 정책 · 응답 예시는 **[API_SPEC.md](./API_SPEC.md)**(v1.5)를 참고하세요.
+> 전체 API 엔드포인트 · 권한 정책 · 응답 예시는 **[API_SPEC.md](./API_SPEC.md)**(v1.6)를 참고하세요.
 
 ---
 
-## 최신 업데이트 요약 (2026-12-15 최종 수치 확정)
+## 최신 업데이트 요약 (2026-12-16)
 
-1. **감성 사전 최종 정밀화(`KNU-5pt-v1.4`, 132개 규칙) & 공용 DB 확정 (`17~19번 SQL`, `analytics.py`):**
+1. **Enterprise 작업실 협업 Blueprint & Pro 이용 방식 구분 (`collaboration.py` · `20번 SQL` · `API_SPEC v1.6`):**
+   - **조직·팀원** (`/api/orgs`, 초대·수락·제거), **프로젝트 역할 권한** (`admin|editor|viewer`, `viewer` 수정·삭제 API `403` 차단), **초안 검토** (`작성 중|검토 요청|보완 요청|승인` + 요청자·승인자·시각 저장·의견), **변경 이력·버전 백업/복원** (`/history`, `/versions`, `/restore`) 총 16개 엔드포인트 별도 Blueprint 구현
+   - **Pro 단건/정기 구분 & 시연 계정 구성:** 로그인·회원가입·`/api/auth/me` 응답 `user` 객체에 `subscription_mode` (`"SINGLE" | "RECURRING" | null`) 반환 (`김한빛` `ENTERPRISE` / `이솔바람` `PRO·SINGLE` / `박별빛` `PRO·RECURRING`)
+   - **기존 작업실 API 역할 권한 연결 (`app.py`) & 공용 DB `20번 SQL` 적용 완료:** 소유자=admin, 참여자=`project_members.role`. 열람자는 조회만(수정·삭제·자료 등록·초안 생성 `403`), 프로젝트 삭제는 admin만. 기존 PATCH의 `확정/승인` 우회 차단(`409`, 승인은 `review-status`로만), 재생성 직전 초안 자동 버전 보관 · 변경 이력 기록 *(협업 6개 테이블 및 검토 상태 값 `작성 중/검토 요청/보완 요청/승인` 공용 DB 반영 완료)*
+2. **감성 사전 최종 정밀화(`KNU-5pt-v1.4`, 132개 규칙) & 공용 DB 확정 (`17~19번 SQL`, `analytics.py`):**
    - `v1.3 / v1.3.1` (`17~18번 SQL`): 과광범위 단독 어근(`기다리`·`오래`·`없어/없다`) 제거 및 실제 불만 구문(`할 수 없었`·`정신이 없`) 복원, 파이프라인·프론트 단일 사전 통합
    - `v1.4` (`19번 SQL`): 부정 판정 문장 중 순수 팁·사전 안내(`꿀팁`·`방문 팁`·`오전 방문 추천`·`주차 정보` 등) `42건` 중립 제외(실제 방문 경험 불만 가드 적용) + 이중부정(`불편함 없`·`정체 없`) `3건` 긍정 보정
-   - **최종 확정 수치:** 전체 8개 축제 `1,366건`(실제 4곳 `1,006건` · 데모 `360건`) / 담양 `769문장`(긍정 `693` · 부정 `76` · **`9.9%`**, 주차 `25.0%` · 대기 줄 `15.5%` · 부스 `7.5%` · 먹거리 `4.7%`, `analysis_runs` 중립 제외 `3,209건` 동기화) / 상주곶감 `178건`(`22.5%`) · 상주이야기 `38건`(`10.5%`) · 상주세계모자 `21건`(`28.6%`)
-2. **4종 로그인 실검증 완료 (`oauth.py` · `15번 SQL`):**
-   - 이메일(`Festa2026!`) + **카카오(`USER_0007`) · 네이버(`USER_0008`) · 구글(`USER_0009`) OAuth 2.0** 학원 공용 DB 실로그인·토큰 발급 검증 완료
-3. **10테이블 · 94컬럼 전 컬럼 `COMMENT` 100% 일치 (`10~19 SQL`):**
-   - 작업실 권한(`401/403`) · `official_docs.project_id` 문서 격리 · 초안 편집/복원(`10번 SQL`), 가상 4채널 분산(`11번 SQL`), 담양 전체 분석(`12번 SQL`), 태그/날짜 `NULL` 검수(`13번 SQL`), `analysis_runs` & `reviews` 분석 컬럼(`14번 SQL`), 전 컬럼 `COMMENT` 반영(`16번 SQL`), 감성 정밀화(`17~19번 SQL`) 완료
-4. **분석 화면 고도화 API (`analytics.py`, `API_SPEC v1.5`):**
-   - JS UTF-16 형광펜(`highlights`) · 워드클라우드(`/terms`, `/terms/reviews`) · 개최일 대조/시기(`/timing`) · 4계절 감성 비교(`/analytics/seasons`) 구현
-5. **단위 테스트 `27 / 27` 통과 & 풀스택 E2E 검증 완료 (`tests/`):**
-   - `test_auth_scope_restore.py`(6) · `test_oauth.py`(6) · `test_analytics.py`(9, v1.4 팁예외·오매칭·개최시기·4계절 포함) · `test_selected_evidence.py`(6) 전체 통과
+   - **최종 확정 수치:** 전체 8개 축제 `1,366건`(실제 4곳 `1,006건` · 데모 `360건`) / 담양 `769문장`(긍정 `693` · 부정 `76` · **`9.9%`**, 주차 `25.0%` · 대기 줄 `15.5%` · 부스 `7.5%` · 먹거리 `4.7%`, `analysis_runs` 중립 제외 `3,209건` 동기화) / 상주 3종 `237문장`(곶감 `178건·22.5%` · 이야기 `38건·10.5%` · 모자 `21건·28.6%`)
+3. **4종 로그인 풀스택 실검증 완료 (`oauth.py` · `15번 SQL`):**
+   - 이메일(`Festa2026!`) + **카카오 · 네이버 · 구글 OAuth 2.0** (`React+Vite` `/auth/login` ↔ Flask ↔ 학원 공용 DB 실계정 저장·리다이렉트 검증 완료)
+4. **공식문서 단일 문단 분류 보완 & 분석 화면 API (`app.py`, `analytics.py`):**
+   - 한 문단 자료도 번호·문장 단위로 조항별 분류(`test_classify_text.py`), JS UTF-16 형광펜(`highlights`) · 워드클라우드(`/terms`, `/terms/reviews`) · 개최일 대조/시기(`/timing`) · 4계절 감성 비교(`/analytics/seasons`)
+5. **단위 테스트 `40 / 40` 통과 (`tests/`):**
+   - `test_analytics.py`(9) · `test_auth_scope_restore.py`(10) · `test_classify_text.py`(4) · `test_collaboration.py`(5) · `test_oauth.py`(6) · `test_selected_evidence.py`(6) 전체 통과
 
 ---
 
@@ -28,11 +30,12 @@
 | `app.py` | Flask 메인 서버 (조회 · 인증 · 작업실 CRUD · HWPX/PDF 파싱·즉시 삭제 · AI 초안) |
 | `oauth.py` | 구글 · 카카오 · 네이버 OAuth 2.0 소셜 로그인 Blueprint |
 | `analytics.py` | JS UTF-16 형광펜 위치 계산 · 오매칭 방지 · 워드클라우드 표현별 집계 Blueprint |
+| `collaboration.py` | Enterprise 협업 Blueprint (조직·팀원 · 프로젝트 권한 · 초안 검토 · 변경 이력·버전 복원) |
 | `evidence_selection.py` | 선택 근거 기반 AI 초안 프롬프트 범위 검증 모듈 |
-| `01~19 *.sql` | MySQL 8.0 10테이블·94컬럼(전 컬럼 COMMENT) 스키마 · 상주/가상/담양 데이터 · `analysis_runs` · KNU v1.4 확정(`17~19번 SQL`) |
+| `01~20 *.sql` | MySQL 8.0 총 16테이블(기존 10테이블 + Enterprise 협업 6테이블, 공용 DB `01~20` 반영 완료 · 재실행 안전 · 되돌리기 `20_rollback_*.sql`) |
 | `analysis/` | KNU 5단계 감성 사전(`v1.4` 132규칙) · 상주/담양 파이프라인 · 100문장 검증셋 · 리포트 |
-| `tests/` | 단위 테스트 4종 (`27개` 테스트 케이스) |
-| `API_SPEC.md` | 프론트엔드 연동용 REST API 명세서 (`v1.5`) |
+| `tests/` | 단위 테스트 6종 (`40개` 테스트 케이스) |
+| `API_SPEC.md` | 프론트엔드 연동용 REST API 명세서 (`v1.6`) |
 
 ---
 
@@ -46,7 +49,7 @@
    ```
 3. **`2_서버실행.bat`** 더블클릭 → Flask 서버(`http://127.0.0.1:5000`) 실행 *(시연 중 검은 창 유지)*
 
-> ⚠️ **주의:** 학원 공용 DB에는 `01~19 SQL`이 **이미 전부 반영**되어 있습니다. 공용 DB 연결 상태에서는 **`1_패키지설치_및_DB구축.bat` 및 `01_create_tables.sql`을 절대 실행하지 마세요!** *(테이블이 초기화됩니다)*
+> ⚠️ **주의:** 학원 공용 DB에는 `01~20 SQL`이 **이미 전부 반영**되어 있습니다. 공용 DB 연결 상태에서는 **`1_패키지설치_및_DB구축.bat` 및 `01_create_tables.sql`을 절대 실행하지 마세요!** *(테이블이 초기화됩니다)*
 
 ### 방법 B. 내 PC 로컬 MySQL로 실행
 1. `.env`에 로컬 MySQL 정보(`DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_USER=root`, `DB_PASSWORD=본인비번`, `DB_NAME=festival_review`) 입력
@@ -59,13 +62,15 @@
 
 ## 자동 테스트 & 브라우저 10초 검증
 
-### 1. 백엔드 전체 단위 테스트 (`27 / 27` 통과)
+### 1. 백엔드 전체 단위 테스트 (`40 / 40` 통과)
 ```bat
 python -m unittest discover -s tests -v
 ```
-- `test_auth_scope_restore.py` (6) — 비로그인 `401` · 타인 `403` 차단 · 프로젝트 문서 격리 · 편집본 재접속 복원 · 비로그인/무료 10건 제한
-- `test_oauth.py` (6) — 구글·카카오·네이버 OAuth 2.0 로그인·콜백·CSRF `state`·프론트 `#token` 리다이렉트
 - `test_analytics.py` (9) — 오매칭 차단(`~별로` 등) · JS UTF-16 이모지 인덱스 · 이중부정 분리 · v1.4 팁·사전안내 중립예외(실제 불만 가드) · 워드클라우드 · 개최시기·4계절 분석
+- `test_auth_scope_restore.py` (10) — 비로그인 `401` · 타인 `403` 차단 · 프로젝트 문서 격리 · 편집본 재접속 복원 · 비로그인/무료 10건 제한 · 협업 역할별 조회/쓰기(`viewer` 차단, `editor` 삭제 차단, `PATCH` 승인 우회 `409`)
+- `test_classify_text.py` (4) — 공식문서 단일 문단·번호 목록 조항별 분류 검증
+- `test_collaboration.py` (5) — 조직 초대/수락/제거 · 프로젝트 역할(`viewer` `403` 차단) · 초안 검토 승인/의견 · 버전 백업/복원 · `subscription_mode`
+- `test_oauth.py` (6) — 구글·카카오·네이버 OAuth 2.0 로그인·콜백·CSRF `state`·프론트 `#token` 리다이렉트
 - `test_selected_evidence.py` (6) — 선택 근거 필터링 · 입력 검증 · 레거시 호환성
 
 ### 2. 브라우저 공개 API 동작 확인

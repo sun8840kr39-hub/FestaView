@@ -3,13 +3,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useAuth, logout, updateProfile } from '../services/auth'
 import './AccountMenu.css'
+import { getPlanLabel } from '../services/planAccess'
+
 
 function planLabel(user) {
-  const plan = String(user?.plan_type || '').toUpperCase()
-  return ({ FREE: '무료', PROJECT: '프로젝트', PRO: '정기 구독', ENTERPRISE: '기업 맞춤' })[plan] || (plan || '플랜 확인 필요')
+  return getPlanLabel(user)
 }
 function planBadge(user) {
-  return ({ FREE: 'Free', PROJECT: 'Project', PRO: 'Pro', ENTERPRISE: 'Enterprise' })[String(user?.plan_type || '').toUpperCase()] || 'Plan 확인 필요'
+  return ({ FREE: 'Free', PROJECT: 'Pro', PRO: 'Pro', ENTERPRISE: 'Enterprise' })[String(user?.plan_type || '').toUpperCase()] || '플랜 확인 필요'
 }
 export default function AccountMenu({ sidebar = false }) {
   const { user } = useAuth()

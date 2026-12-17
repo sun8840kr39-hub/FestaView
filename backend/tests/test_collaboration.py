@@ -502,6 +502,14 @@ class CollaborationTests(unittest.TestCase):
         self.assertGreaterEqual(hist.get_json()["count"], 2)
         self.assertEqual(hist.get_json()["data"][0]["action_type"], "restore")
 
+    def test_5_public_user_includes_subscription_mode(self):
+        u_single = backend_app._public_user({"user_id": "USER_0001", "plan_type": "PRO", "subscription_mode": "single"})
+        u_recur = backend_app._public_user({"user_id": "USER_0002", "plan_type": "PRO", "subscription_mode": "RECURRING"})
+        u_free = backend_app._public_user({"user_id": "USER_0003", "plan_type": "FREE"})
+        self.assertEqual(u_single["subscription_mode"], "SINGLE")
+        self.assertEqual(u_recur["subscription_mode"], "RECURRING")
+        self.assertIsNone(u_free["subscription_mode"])
+
 
 if __name__ == "__main__":
     unittest.main()

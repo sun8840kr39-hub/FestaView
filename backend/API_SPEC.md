@@ -1,21 +1,24 @@
-# 얼렁뚝딱 FestaView API 명세서 (v1.5 · 2026-12-11)
+# 얼렁뚝딱 FestaView API 명세서 (v1.6 · 2026-12-16)
 
 - Base URL (로컬): `http://127.0.0.1:5000`
 - 응답 형식: JSON (UTF-8). 모든 응답에 `ok`(true/false)가 들어 있습니다.
 - CORS: `/api/*` 전체 허용입니다(개발용). 배포할 때는 `.env`의 `CORS_ORIGINS`에 프론트 주소를 넣어 주세요.
-- **인증 · 접근 권한 (v1.3 적용 완료)**:
-  - `POST /api/auth/signup` 또는 `POST /api/auth/login`으로 발급받은 토큰을 `Authorization: Bearer <token>` 헤더로 보냅니다.
-  - **작업실 API 전체(`/api/projects*`)는 로그인 토큰 필수(`401`) + 본인 소유 프로젝트만 접근 가능(`403` 차단)**입니다.
+- **인증 · 역할 기반 접근 권한 (v1.6 적용 완료)**:
+  - `POST /api/auth/signup` · `POST /api/auth/login` · 소셜 로그인 OAuth로 발급받은 토큰을 `Authorization: Bearer <token>` 헤더로 보냅니다.
+  - **작업실 API 전체(`/api/projects*`)는 로그인 토큰 필수(`401`) + 역할 기반 접근 제어(`admin`·`editor`·`viewer`, 소유자는 항상 `admin`, 비참여자 `403`, 열람자 수정/삭제 `403`)**입니다.
   - 후기 조회(`/api/reviews`, `/api/festivals/{festival_id}/reviews`)는 **비로그인 시 10건 제한(`guest_limited: true`)**, 로그인 토큰 포함 시 전체 페이징(`limit` 최대 100)이 해제됩니다.
 - **문서 저장 범위 격리 (v1.3 적용 완료)**:
   - `POST /api/projects/{project_id}/docs`로 등록한 문서는 `official_docs.project_id`에 연결되어 **해당 프로젝트 전용**으로만 대조·초안 생성에 쓰입니다(타 프로젝트 노출 차단). 나라장터 등 `project_id IS NULL` 문서만 축제 공용으로 공유됩니다.
-- **작업 저장 · 재접속 복원 (v1.3 적용 완료)**:
-  - `GET /api/projects/{project_id}/actions` · `PATCH /api/projects/{project_id}/actions/{action_id}`로 초안 편집본(`edited_draft`), 초안 포함 여부(`include_in_draft`), 검토 상태(`review_status: 검토전|검토중|확정`)를 DB에 저장하고 다른 브라우저 재로그인 시 그대로 복원합니다.
-- **소셜 로그인 OAuth 2.0 & 분석 화면(형광펜·워드클라우드·개최시기·계절) API 추가 (v1.5 적용 완료)**:
-  - 구글·카카오·네이버 소셜 로그인(`backend/oauth.py`): `GET /api/auth/oauth/providers`, `/<provider>/login`, `/<provider>/callback` (카카오 `KOE205` 수정 반영)
-  - 워드클라우드·형광펜(`backend/analytics.py`): `GET /api/festivals/{festival_id}/terms`, `GET /api/festivals/{festival_id}/terms/reviews`, `POST /api/analytics/highlights` (JS UTF-16 `start/end` 기준, 오매칭 차단)
+- **작업 저장 · 검토 상태 · 버전 복원 (v1.6 적용 완료)**:
+  - `GET /api/projects/{project_id}/actions` · `PATCH /api/projects/{project_id}/actions/{action_id}`로 초안 편집본(`edited_draft`), 초안 포함 여부(`include_in_draft`)를 DB에 저장·복원합니다.
+  - 검토 상태(`review_status`)는 **`작성 중` · `검토 요청` · `보완 요청` · `승인`** 4단계이며, 상태 전환·승인은 `PATCH .../review-status` 전용 API로 처리합니다(기존 PATCH로 승인 우회 시 `409`). 재생성 직전 초안은 `action_versions`에 자동 보관됩니다.
+- **소셜 로그인 OAuth 2.0 & 분석 화면(형광펜·워드클라우드·개최시기·계절) API (v1.5 적용 완료)**:
+  - 구글·카카오·네이버 소셜 로그인(`backend/oauth.py`): `GET /api/auth/oauth/providers`, `/<provider>/login`, `/<provider>/callback` (4종 로그인 풀스택 실검증 완료)
+  - 워드클라우드·형광펜(`backend/analytics.py`, `KNU-5pt-v1.4` 132개 규칙): `GET /api/festivals/{festival_id}/terms`, `GET /api/festivals/{festival_id}/terms/reviews`, `POST /api/analytics/highlights` (JS UTF-16 `start/end` 기준, 오매칭 차단)
   - 개최일 대조·시기·계절 분석(`backend/analytics.py`): `GET /api/festivals/{festival_id}/timing` (개최 전/기간 중/종료 직후/비시즌/날짜 미상 대조 + 연·월 추이 + 주말·시간대·날씨 이슈), `GET /api/analytics/seasons` (봄·여름·가을·겨울 4계절 감성 비교)
-- 업데이트: `2026-12-11` (`10~13 SQL` 공용 DB 반영 완료, 단위 테스트 `24/24` 통과)
+- **Enterprise 작업실 협업 Blueprint & Pro 단건/정기 구분 (v1.6 적용 완료)**:
+  - 조직·팀원 초대/수락/제거, 프로젝트 참여 권한, 초안 검토·의견, 변경 이력·버전 복원 총 16개 엔드포인트(`backend/collaboration.py`) + 로그인/`/api/auth/me` 응답 `user.subscription_mode` (`SINGLE` | `RECURRING` | `null`)
+- 업데이트: `2026-12-16` (`01~20 SQL` 공용 DB 전체 반영 완료 · 총 16테이블 · 8개 축제 `1,366`건 · 단위 테스트 `40/40` 통과)
 
 ## 엔드포인트 한눈에 보기
 | No | Method | URL | 권한 | 화면 | 설명 |
@@ -23,15 +26,15 @@
 | 1 | GET | `/api/festivals` | 공개 | SCR_01 홈 | 축제 목록 + 유효 후기 수 + 공용 공식문서 수 |
 | 2 | GET | `/api/festivals/{festival_id}/summary` | 공개 | SCR_02~03 | 전체 및 4대 항목별 긍정/부정 건수·비율 |
 | 3 | GET | `/api/festivals/{festival_id}/reviews` | 공개(비로그인 10건 제한) | SCR_02~03 | 후기 목록(항목·감성·채널 필터) |
-| 4 | GET | `/api/projects` | Bearer(본인) | SCR_04 작업실 | 내 프로젝트 목록만 조회 |
-| 5 | POST | `/api/projects` | Bearer(본인) | SCR_04 | 새 프로젝트 생성 |
-| 6 | GET / PATCH / DELETE | `/api/projects/{project_id}` | Bearer(본인) | SCR_04 ⋮ | 단일 프로젝트 상세 조회 · 이름/단계 수정 · 삭제 |
-| 7 | POST | `/api/projects/{project_id}/duplicate` | Bearer(본인) | SCR_04 ⋮ | 프로젝트 복제(전용 문서·개선과제 포함) |
-| 8 | GET / POST | `/api/projects/{project_id}/docs` | Bearer(본인) | SCR_05 탭1 | 공식문서 목록 조회 · 등록(PDF/HWPX/TXT 업로드·직접 입력, PII 마스킹, 원본 즉시 삭제) |
-| 9 | GET | `/api/projects/{project_id}/compare` | Bearer(본인) | SCR_05 탭2 | 4대 항목별 공식 조항(프로젝트 전용+공용만)과 실제 후기 대조 |
-| 10 | GET | `/api/projects/{project_id}/actions` | Bearer(본인) | SCR_05 탭3 | 프로젝트 과제·초안·편집본·검토 상태 전체 조회(재접속 복원) |
-| 11 | PATCH / DELETE | `/api/projects/{project_id}/actions/{action_id}` | Bearer(본인) | SCR_05 탭3 | 초안 편집본(`edited_draft`)·초안 포함(`include_in_draft`)·검토 상태(`review_status`) 저장 / 과제 삭제 |
-| 12 | POST | `/api/projects/{project_id}/actions/generate` | Bearer(본인) | SCR_05 탭3 | 선택 근거 기반 AI 보완 초안 생성·재생성(FR-AD-014~015) |
+| 4 | GET | `/api/projects` | Bearer(로그인) | SCR_04 작업실 | 내 프로젝트 + 참여 중인 프로젝트 목록 조회(`my_role` 포함) |
+| 5 | POST | `/api/projects` | Bearer(로그인) | SCR_04 | 새 프로젝트 생성 |
+| 6 | GET / PATCH / DELETE | `/api/projects/{project_id}` | Bearer(역할별) | SCR_04 ⋮ | 프로젝트 상세(`my_role`·`permissions`) · 수정(`editor`) · 삭제(`admin`) |
+| 7 | POST | `/api/projects/{project_id}/duplicate` | Bearer(`editor`) | SCR_04 ⋮ | 프로젝트 복제(전용 문서·개선과제 포함) |
+| 8 | GET / POST | `/api/projects/{project_id}/docs` | Bearer(`viewer`/`editor`) | SCR_05 탭1 | 공식문서 목록 조회 · 등록(PDF/HWPX/TXT 업로드·직접 입력, PII 마스킹, 원본 즉시 삭제) |
+| 9 | GET | `/api/projects/{project_id}/compare` | Bearer(`viewer`) | SCR_05 탭2 | 4대 항목별 공식 조항(프로젝트 전용+공용만)과 실제 후기 대조 |
+| 10 | GET | `/api/projects/{project_id}/actions` | Bearer(`viewer`) | SCR_05 탭3 | 프로젝트 과제·초안·편집본·검토 상태 전체 조회(재접속 복원) |
+| 11 | PATCH / DELETE | `/api/projects/{project_id}/actions/{action_id}` | Bearer(`editor`) | SCR_05 탭3 | 초안 편집본(`edited_draft`)·초안 포함(`include_in_draft`) 저장(`작성 중`만 허용) / 과제 삭제 |
+| 12 | POST | `/api/projects/{project_id}/actions/generate` | Bearer(`editor`) | SCR_05 탭3 | 선택 근거 기반 AI 보완 초안 생성·재생성(재생성 전 자동 버전 보관) |
 | 13 | POST | `/api/auth/signup` | 공개 | SCR_07 | 이메일 회원가입(FR-AD-001~003) |
 | 14 | POST | `/api/auth/login` | 공개 | SCR_07 | 로그인, Bearer 토큰 발급(FR-AD-004~005) |
 | 15 | GET | `/api/auth/me` | Bearer | 공통 | 토큰으로 내 정보 확인 |
@@ -42,7 +45,19 @@
 | 20 | GET | `/api/festivals/{festival_id}/terms/reviews` | 공개(비로그인 10건 제한) | SCR_02~03 | 워드클라우드 표현 클릭 시 해당 후기 + JS UTF-16 `highlights` 반환 |
 | 21 | POST | `/api/analytics/highlights` | 공개 | 공통 | 임의 문장/배치의 JS UTF-16 형광펜 위치(`highlights`) 계산 헬퍼 |
 | 22 | GET | `/api/festivals/{festival_id}/timing` | 공개 | SCR_02 | 개최일 대조(전/중/후/비시즌/미상) · 연/월 추이 · 시간대/연휴/날씨 이슈 분석 |
-| 23 | GET | `/api/analytics/seasons` | 공개 | SCR_02 | 전체 축제 통합 봄·여름·가을·겨울 4계절 감성·항목 비교 (`?basis=post_date|event`) |
+| 23 | GET | `/api/analytics/seasons` | 공개 | SCR_02 | 전체 축제 통합 봄·여름·가을·겨울 4계절 감성·항목 비교 (`?basis=post_date\|event`) |
+| 24 | POST / GET | `/api/orgs` | Bearer(로그인) | Enterprise 협업 | 조직 생성 · 내 소속/초대 조직 목록 조회 |
+| 25 | GET | `/api/orgs/{org_id}/members` | Bearer(조직원) | Enterprise 협업 | 조직 팀원·초대 목록 조회 |
+| 26 | POST | `/api/orgs/{org_id}/invitations` | Bearer(`admin`) | Enterprise 협업 | 조직에 팀원 이메일 초대 |
+| 27 | POST | `/api/orgs/invitations/{invite_id}/accept` | Bearer(초대 대상) | Enterprise 협업 | 조직 초대 수락 |
+| 28 | DELETE | `/api/orgs/{org_id}/members/{user_id}` | Bearer(`admin`) | Enterprise 협업 | 조직 팀원 제거 |
+| 29 | GET | `/api/projects/{project_id}/members` | Bearer(`viewer`) | Enterprise 협업 | 프로젝트 참여자·역할 목록 및 `my_role` 조회 |
+| 30 | PUT / DELETE | `/api/projects/{project_id}/members/{user_id}` | Bearer(`admin`) | Enterprise 협업 | 프로젝트 참여자 추가·역할 수정 / 참여자 제거 |
+| 31 | PATCH | `/api/projects/{project_id}/actions/{action_id}/review-status` | Bearer(`editor`/`admin`) | Enterprise 협업 | 초안 검토 상태 전환(`승인`은 `admin` 전용, 요청자·승인자·시각 기록) |
+| 32 | GET / POST | `/api/projects/{project_id}/actions/{action_id}/comments` | Bearer(`viewer`/`editor`) | Enterprise 협업 | 초안 검토 의견 조회 / 등록 |
+| 33 | GET | `/api/projects/{project_id}/history` | Bearer(`viewer`) | Enterprise 협업 | 프로젝트 변경 이력 조회 |
+| 34 | GET / POST | `/api/projects/{project_id}/actions/{action_id}/versions` | Bearer(`viewer`/`editor`) | Enterprise 협업 | 초안 버전 목록 조회 / 수동 백업 스냅샷 생성 |
+| 35 | POST | `/api/projects/{project_id}/actions/{action_id}/versions/{version_id}/restore` | Bearer(`editor`) | Enterprise 협업 | 선택한 이전 초안 버전으로 복원(복원 전 자동 백업) |
 | - | GET | `/api/health` | 공개 | - | DB 연결 확인 + 테이블별 건수 |
 
 **공통 오류 응답**
@@ -55,7 +70,7 @@
 | 401 | 로그인 실패, 토큰 없음·만료·위조 |
 | 403 | 다른 사용자의 프로젝트·문서·초안에 접근 시도 |
 | 404 | 없는 축제, 프로젝트, 회원, 개선과제이거나 없는 URL |
-| 409 | 이미 가입된 이메일 |
+| 409 | 이미 가입된 이메일, 또는 기존 PATCH로 `review_status` 검토·승인 우회 시도 |
 | 413 | 업로드 파일이 10MB를 넘음 |
 | 422 | PDF/HWPX 텍스트 추출 실패, 선택 근거 범위 오류, 또는 초안을 만들 자료가 없음 |
 | 500 | DB 연결 오류 등. `detail`에 원인이 들어 있습니다. |
@@ -65,8 +80,9 @@
 - sentiment: `긍정`, `부정`
 - source(채널): `네이버 블로그`, `네이버 카페`, `네이버 지도`, `카카오맵`
 - stage: `등록`, `대조`, `초안`
-- review_status: `검토전`, `검토중`, `확정`
-- festival_id: 가상 `FST_DEMO_01~04`, 실제(상주) `FST_REAL_01~03`
+- review_status: `작성 중`, `검토 요청`, `보완 요청`, `승인` (20번 SQL로 옛 값 `검토전→작성 중`, `검토중→검토 요청`, `확정→승인` 변환)
+- plan_type: `FREE`, `PRO`, `ENTERPRISE` (Pro 이용 방식은 `subscription_mode`: `SINGLE` 행사 단건 / `RECURRING` 정기)
+- festival_id: 가상 `FST_DEMO_01~04`, 실제(상주) `FST_REAL_01~03`, 실제(담양) `FST_REAL_DY_01`
 
 ---
 
@@ -79,16 +95,16 @@
 
 ```json
 {
-  "ok": true, "count": 7,
+  "ok": true, "count": 8,
   "data": [
     { "festival_id": "FST_DEMO_01", "name": "한빛 강변 봄꽃축제", "data_type": "가상",
       "category": "자연/봄꽃", "region": "가상시 한빛구", "organizer": "한빛문화관광재단",
       "years_covered": "2024~2026", "analysis_period": "2024.05 ~ 2026.05",
       "is_primary_demo": true, "valid_review_count": 240, "official_doc_count": 3 },
     { "festival_id": "FST_REAL_01", "name": "상주곶감축제", "data_type": "실제",
-      "category": null, "region": "경북 상주시", "organizer": null,
+      "category": "특산물", "region": "경북 상주시", "organizer": "상주시",
       "years_covered": "2024~2026", "analysis_period": "2024.12 ~ 2026.12",
-      "is_primary_demo": false, "valid_review_count": 235, "official_doc_count": 0 }
+      "is_primary_demo": false, "valid_review_count": 178, "official_doc_count": 3 }
   ]
 }
 ```
@@ -100,10 +116,10 @@
 {
   "ok": true,
   "festival": { "festival_id": "FST_REAL_01", "name": "상주곶감축제", "region": "경북 상주시" },
-  "overall": { "total": 235, "positive": 132, "negative": 103, "positive_pct": 56.2, "negative_pct": 43.8 },
+  "overall": { "total": 178, "positive": 138, "negative": 40, "positive_pct": 77.5, "negative_pct": 22.5 },
   "categories": [
-    { "category_id": "CAT_PARKING", "category_name": "주차", "total": 15, "positive": 8, "negative": 7, "positive_pct": 53.3, "negative_pct": 46.7 },
-    { "category_id": "CAT_WAIT", "category_name": "대기 줄", "total": 46, "positive": 16, "negative": 30, "positive_pct": 34.8, "negative_pct": 65.2 }
+    { "category_id": "CAT_PARKING", "category_name": "주차", "total": 13, "positive": 8, "negative": 5, "positive_pct": 61.5, "negative_pct": 38.5 },
+    { "category_id": "CAT_WAIT", "category_name": "대기 줄", "total": 24, "positive": 17, "negative": 7, "positive_pct": 70.8, "negative_pct": 29.2 }
   ]
 }
 ```
@@ -294,8 +310,8 @@ Content-Type: `application/json`
 ```json
 { "ok": true,
   "user": { "user_id": "USER_0005", "email": "siyun.test@example.com", "name": "박시윤",
-            "org_name": "얼렁뚝딱", "org_type": null, "plan_type": "FREE", "auth_provider": "EMAIL",
-            "created_at": "2026-12-09 00:38:32" },
+            "org_name": "얼렁뚝딱", "org_type": null, "plan_type": "FREE", "subscription_mode": null,
+            "auth_provider": "EMAIL", "created_at": "2026-12-09 00:38:32" },
   "token": "eyJ1c2VyX2lkIjoiVVNFUl8wMDA1In0.axijCA.9us4b...", "expires_in": 86400 }
 ```
 | 오류 | 메시지 |
@@ -388,11 +404,11 @@ fetch(`${BASE}/api/auth/me`, { headers: { Authorization: `Bearer ${localStorage.
 
 ---
 
-## 알아 둘 점 (현재 스키마의 한계)
-- 스키마 변경은 `users.password_hash` 1개뿐입니다(12/9). 기존 DB는 `mysql_final/08_alter_users_password.sql`을 한 번 실행해야 회원가입·로그인이 동작합니다.
-- official_docs에는 project_id가 없고 festival_id만 있습니다. 그래서 같은 축제를 대상으로 한 프로젝트끼리는 공식문서를 함께 봅니다. 프로젝트별로 분리하려면 official_docs에 project_id 컬럼을 추가해야 합니다(스키마 변경 필요, 팀 결정 사항).
-- 원본 파일은 저장하지 않습니다. 추출한 텍스트만 official_docs.clause_summary에 남습니다.
-- ID(USER_, PRJ_, DOC_, ACT_)는 현재 최대 번호 + 1로 만듭니다. 동시에 여러 명이 생성하면 충돌할 수 있으니, 시연 이후에는 시퀀스 방식으로 바꾸는 것을 권장합니다.
+## 알아 둘 점 (현재 스키마 및 운영 참고)
+- 공용 DB에는 `01~20 SQL`이 모두 반영되어 있습니다(기존 10테이블 + Enterprise 협업 6테이블 = 총 16테이블). 로컬 DB를 새로 구축할 때는 `01~20 SQL` 순서대로 적용해 주세요.
+- `official_docs.project_id`가 `10번 SQL`로 추가되어, 작업실에서 등록한 문서는 해당 프로젝트 전용으로 격리되며 나라장터 등 `project_id IS NULL` 문서만 축제 공용으로 공유됩니다.
+- 원본 업로드 파일은 서버에 저장하지 않습니다. 텍스트 추출 직후 즉시 삭제(`original_file_deleted: true`)하며, 추출·PII 마스킹된 텍스트만 `official_docs.clause_summary`에 남습니다.
+- ID(`USER_`, `PRJ_`, `DOC_`, `ACT_`, `ORG_` 등)는 현재 최대 번호 + 1 방식으로 생성합니다. 시연 이후 동시 요청이 많은 상용 환경에서는 시퀀스/UUID 방식으로 전환하는 것을 권장합니다.
 
 
 ---
@@ -476,3 +492,25 @@ fetch(`${BASE}/api/auth/me`, { headers: { Authorization: `Bearer ${localStorage.
 | `GET` | `/api/projects/<project_id>/actions/<action_id>/versions` | `admin\|editor\|viewer` | 초안 이전 버전 목록 (`version_id`, `version_no`, `edited_draft`, `ai_draft`, `reason`, `created_at`) |
 | `POST` | `/api/projects/<project_id>/actions/<action_id>/versions` | `editor\|admin` | 요청 `{ "reason": "regenerate_backup" }` → 재생성 전 현재 초안 스냅샷 보관 |
 | `POST` | `/api/projects/<project_id>/actions/<action_id>/versions/<version_id>/restore` | `editor\|admin` | 복원 전 현재 초안 자동 백업(`restore_backup`) 후 선택 버전으로 복원 + 이력 기록 |
+
+### 5. Pro 이용 방식 구분 (`users.subscription_mode`)
+- `POST /api/auth/login`, `POST /api/auth/signup`, `GET /api/auth/me`, OAuth 로그인의 `user` 객체에 `plan_type`과 함께 `subscription_mode` 필드를 항상 반환합니다.
+- 값: `"SINGLE"` (Pro · 행사 단건 이용) | `"RECURRING"` (Pro · 정기 이용) | `null` (Free / Enterprise 등 비-Pro)
+- 요금제 화면 구분(12/16 확정): Free / Pro·행사 단건(`PRO`+`SINGLE`) / Pro·정기(`PRO`+`RECURRING`) / Enterprise. 기존 `PROJECT` 값은 20번 SQL에서 `PRO`+`SINGLE`로 변환
+- 시연 계정 설정(`20번 SQL`): `USER_0003` 이솔바람 PD (`PRO` · `SINGLE`), `USER_0002` 박별빛 대리 (`PRO` · `RECURRING`). `USER_0001` 김한빛 주무관은 시연 메인 `ENTERPRISE` 계정으로 유지
+
+### 6. 기존 작업실 API에 역할 권한 연결 (`app.py`, 공용 DB `20번 SQL` 적용 완료)
+- 기존 `/api/projects*` API의 권한 검사(`_get_owned_project`)가 "소유자만"에서 **역할 기반**으로 바뀌었습니다. 소유자는 항상 `admin`, 그 외는 `project_members.role`입니다. 참여자가 아니면 `403 "이 프로젝트에 접근 권한이 없습니다"`.
+
+| 기존 API | 필요 역할 | 비고 |
+|---|---|---|
+| `GET /api/projects` | 로그인 | 내가 만든 프로젝트 + **참여 중인 프로젝트**, 각 항목에 `my_role` |
+| `GET /api/projects/{id}` | `viewer` | 응답에 `my_role`, `permissions { can_view, can_edit, can_request_review, can_approve, can_manage_members }` |
+| `GET .../docs`, `GET .../compare`, `GET .../actions` | `viewer` | |
+| `PATCH /api/projects/{id}`, `POST .../duplicate`, `POST .../docs` | `editor` | 열람자 `403 "열람자(viewer)는 수정 권한이 없습니다"` |
+| `PATCH .../actions/{action_id}`, `DELETE .../actions/{action_id}`, `POST .../actions/generate` | `editor` | |
+| `DELETE /api/projects/{id}` | `admin` | 편집자 `403 "관리자(admin) 권한이 필요합니다"` |
+
+- `PATCH .../actions/{action_id}`의 `review_status`는 이제 **`작성 중`(옛 값 `검토전`)만** 받습니다. `검토 요청`·`보완 요청`·`승인`(옛 값 `검토중`·`확정`)은 요청자·승인자·시각 기록과 관리자 승인 검사를 위해 `PATCH .../review-status`로만 바꿀 수 있고, 기존 PATCH로 보내면 `409`입니다. `작성 중`으로 되돌리면 `approved_by/at`은 비워집니다.
+- 초안 **재생성**(`POST .../actions/generate`에 `action_id` 포함) 직전 현재 초안을 `action_versions`에 자동 보관(`reason: regenerate_backup`)합니다.
+- 프로젝트 이름·단계 수정, 자료 등록, 과제 수정·삭제, 초안 생성·재생성은 `project_history`에 자동 기록됩니다.
