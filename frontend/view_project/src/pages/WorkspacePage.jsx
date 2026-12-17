@@ -1,3 +1,4 @@
+import useProjectDraft from '../services/useProjectDraft'
 import { useAccountTasks } from '../services/accountTasks'
 import DataRefreshFrame from '../components/DataRefreshFrame'
 import WorkspaceLoading from '../components/WorkspaceLoading'
@@ -1015,6 +1016,7 @@ export function Workroom({ project, user }) {
     setReviewCodeError('')
     setEvidence({ reviewIds: [id], title: `연결 후기 · ${id}` })
   }
+  const draftSync = useProjectDraft(project.project_id, work.draft, value => setWork(previous => ({ ...previous, draft: value })))
   const locked = useRef(false)
   const fileInput = useRef(null)
   const comparisonRef = useRef(null)
@@ -1479,7 +1481,7 @@ export function Workroom({ project, user }) {
     </DataRefreshFrame>}</div>}
 
     {evidence && <WorkspaceEvidence key={JSON.stringify(evidence)} festivalId={project.festival_id} initial={evidence} onClose={() => setEvidence(null)} />}
-    {step === 'draft' && <section className="panel wr-draft"><div className="panel-heading"><div><h2>개선 기획안 초안</h2><p className="heading-hint">내용을 검토·수정한 후 제안서와 운영계획에 활용하세요.</p></div><div className="wr-actions"><button className="btn" disabled={busy} onClick={() => setStep('compare')}>과제 다시 선택</button>{work.draft && <>{getPlanAccess(user).isEnterprise && <button className="btn wr-request-review" disabled={busy || requestingReview} onClick={requestReview}>{requestingReview ? '요청 중…' : '검토 요청'}</button>}<button className="btn" onClick={copy}>초안 복사</button><button className="btn" onClick={download}>TXT 저장</button><button className="btn" onClick={print}>인쇄·PDF 저장</button></>}</div></div>{work.draft ? <textarea aria-label="개선 기획안 초안 편집" value={work.draft} onChange={event => setWork(previous => ({ ...previous, draft: event.target.value }))} /> : <div className="empty-state"><h3>초안에 포함할 과제를 선택해 주세요.</h3><p>기획서·후기 대조 단계에서 과제를 고른 뒤 초안을 작성할 수 있어요.</p><button className="btn" onClick={() => setStep('compare')}>과제 선택하기</button></div>}{work.draft && <section className="wr-draft-evidence" aria-label="초안에 연결된 후기">
+    {step === 'draft' && <section className="panel wr-draft"><div className="panel-heading"><div><h2>개선 기획안 초안</h2><p className="heading-hint">내용을 검토·수정한 후 제안서와 운영계획에 활용하세요.</p></div><div className="wr-actions"><button className="btn" disabled={busy} onClick={() => setStep('compare')}>과제 다시 선택</button>{work.draft && <>{getPlanAccess(user).isEnterprise && <button className="btn wr-request-review" disabled={busy || requestingReview} onClick={requestReview}>{requestingReview ? '요청 중…' : '검토 요청'}</button>}<button className="btn" onClick={copy}>초안 복사</button><button className="btn" onClick={download}>TXT 저장</button><button className="btn" onClick={print}>인쇄·PDF 저장</button></>}</div></div>{work.draft ? <textarea aria-label="개선 기획안 초안 편집" value={work.draft} onChange={event => setWork(previous => ({ ...previous, draft: event.target.value }))} /> : <div className="empty-state"><h3>초안에 포함할 과제를 선택해 주세요.</h3><p>기획서·후기 대조 단계에서 과제를 고른 뒤 초안을 작성할 수 있어요.</p><button className="btn" onClick={() => setStep('compare')}>과제 선택하기</button></div>}<div className="wr-draft-sync" role="status"><span>{draftSync.status === 'saved' ? '계정에 저장됨 · 다른 컴퓨터에서도 같은 초안을 불러옵니다.' : draftSync.status === 'saving' ? '계정에 저장 중…' : draftSync.status === 'loading' ? '계정 초안 확인 중…' : draftSync.status === 'local' ? '이 브라우저의 초안입니다. 현재 완성본을 계정에 저장해 주세요.' : '아직 계정에 저장되지 않은 변경사항이 있습니다.'}</span><button className="btn" type="button" disabled={['loading','saving'].includes(draftSync.status)} onClick={draftSync.save}>현재 초안 계정에 저장</button>{draftSync.error && <p role="alert">{draftSync.error}<button className="btn" type="button" onClick={draftSync.reload}>연결 다시 확인</button></p>}</div>{work.draft && <section className="wr-draft-evidence" aria-label="초안에 연결된 후기">
       <h3>이 초안에 사용한 후기</h3>
       <p>후기 코드를 누르면 오른쪽에서 원문과 출처를 확인할 수 있어요.</p>
       <div className="wr-review-links">{linkedReviewIds.map(id => <button className="btn" type="button" key={id} onClick={() => openDraftReview(id)} aria-label={`${id} 후기 근거 보기`}>{id} ↗</button>)}</div>

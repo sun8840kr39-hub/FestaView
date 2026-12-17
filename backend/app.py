@@ -1812,6 +1812,9 @@ from collaboration import register_collaboration
 register_collaboration(app, lambda commit=False: get_cursor(commit=commit), login_required, _next_id, _fmt_dt)
 
 
+from project_drafts import register_project_drafts
+register_project_drafts(app, login_required, lambda **kwargs: get_cursor(**kwargs), _get_owned_project, _bad)
+
 from saved_tasks import register_saved_tasks
 register_saved_tasks(app, login_required, lambda **kwargs: get_cursor(**kwargs), _bad)
 
