@@ -1,4 +1,6 @@
 import { getAuthToken } from './auth'
+import { getPlanAccess } from '../services/planAccess'
+
 
 export async function workspaceApi(path, { method = 'GET', body, form, signal, timeout = 15000 } = {}) {
   const controller = new AbortController()
@@ -40,14 +42,15 @@ export function comparisonTasks(data) {
 
 export async function loadWorkspaceComparison(project, signal) {
   const data = await workspaceApi(`/projects/${encodeURIComponent(project.project_id)}/compare?sample=20&sentiment=${encodeURIComponent('부정')}`, { signal })
-  const reviews = []
-  let total = Infinity
-  for (let offset = 0; offset < total; offset += 100) {
+  const first = await workspaceApi(`/festivals/${encodeURIComponent(project.festival_id)}/reviews?limit=100&offset=0&sentiment=${encodeURIComponent('부정')}`, { signal })
+  const reviews = [...first.data]
+  const isLimited = first.review_limited || first.guest_limited
+  for (let offset = 100; offset < first.total && !isLimited; offset += 100) {
     const page = await workspaceApi(`/festivals/${encodeURIComponent(project.festival_id)}/reviews?limit=100&offset=${offset}&sentiment=${encodeURIComponent('부정')}`, { signal })
-    total = page.total
     reviews.push(...page.data)
   }
-  if (new Set(reviews.map(row => row.review_id)).size !== total) throw new Error('조회 중 후기 자료가 변경됐습니다. 다시 불러와 주세요.')
+  const expected = isLimited ? Math.min(first.limit, first.total) : first.total
+  if (new Set(reviews.map(row => row.review_id)).size !== expected) throw new Error('조회 중 후기 자료가 변경됐습니다. 다시 불러와 주세요.')
   // The comparison API returns only three tags and twenty samples per category.
   // Use the review endpoint so saved issues beyond that sample remain available.
   data.categories = data.categories.map(category => {

@@ -67,14 +67,14 @@ export default {
       ]
     },
     {
-      "name": "정기 구독",
+      "name": "Pro",
       "icon": "grid",
       "isFeatured": false,
       "badge": "여러 행사 정기 이용",
       "audience": "여러 축제 사업을 지속적으로\n수행하는 팀",
       "price": "정기 구독",
       "priceNote": "프로젝트 규모·구독 기간에 따라 안내",
-      "description": "여러 행사의 자료와 분석 근거를\n프로젝트별로 관리하고 반복 업무에 활용하세요.",
+      "description": "여러 행사의 기획 업무를\n반복하지 않고 이어서 활용하세요.",
       "buttonLabel": "정기 구독 문의",
       "buttonLink": {
         "id": null,
@@ -87,28 +87,28 @@ export default {
       "featureLabel": "활용 내용",
       "features": [
         {
-          "feature": "여러 행사의 자료·후기 근거 관리"
+          "feature": "여러 프로젝트를 검색·상태별로 관리"
         },
         {
-          "feature": "프로젝트별 문서·후기 대조"
+          "feature": "기존 프로젝트 복제·재사용"
         },
         {
-          "feature": "행사별 운영 이슈·개선 과제 정리"
+          "feature": "초안 버전 이력 확인·복원"
         },
         {
-          "feature": "제안서·운영계획·결과보고 작성 지원"
+          "feature": "자주 쓰는 행사 조건·작성 방향 저장"
         }
       ]
     },
     {
-      "name": "기업 맞춤",
+      "name": "Enterprise",
       "icon": "building",
       "isFeatured": false,
       "badge": "",
       "audience": "조직 단위 도입을 검토하는\n축제 기획·운영사",
       "price": "맞춤 협의",
       "priceNote": "",
-      "description": "프로젝트 규모와 이용 목적에\n맞춰 상담하세요.",
+      "description": "조직의 자료와 결과물을\n팀원과 함께 안전하게 관리하세요.",
       "buttonLabel": "기업 도입 문의",
       "buttonLink": {
         "id": null,
@@ -118,19 +118,19 @@ export default {
       },
       "buttonStyle": "outline",
       "showArrow": false,
-      "featureLabel": "협의 내용",
+      "featureLabel": "조직 협업 기능",
       "features": [
         {
-          "feature": "도입 목적과 활용 업무"
+          "feature": "조직 작업공간·팀원 초대"
         },
         {
-          "feature": "필요한 프로젝트 규모"
+          "feature": "관리자·편집자·열람자 권한"
         },
         {
-          "feature": "사용자 수와 이용 기간"
+          "feature": "초안 검토 요청·승인 흐름"
         },
         {
-          "feature": "제공 범위 및 이용 조건"
+          "feature": "변경 이력과 공동 작업 관리"
         }
       ]
     }
