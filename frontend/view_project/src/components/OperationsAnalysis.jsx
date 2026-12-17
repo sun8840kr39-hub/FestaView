@@ -5,7 +5,7 @@ import { enrichReviewHighlights } from '../services/reviewHighlights'
 import TaskSavedNotice from './TaskSavedNotice'
 import { useAnalysisCriteria } from './AnalysisCriteria'
 import { isFreePlan } from '../services/planAccess'
-import { changeAnalysisTask, loadAnalysisTasks } from '../services/analysisTaskStorage'
+import { useAccountTasks } from '../services/accountTasks'
 import WorkspaceInvitation from './WorkspaceInvitation'
 import { useNavigate } from 'react-router'
 import { authUrl } from '../utils/authNavigation'
@@ -13,10 +13,9 @@ import ReviewHighlight from './ReviewHighlight'
 import CopyCitation from './CopyCitation'
 import { evidenceRank, needsLabelCheck } from '../services/reviewHighlights'
 import { isSmallSample, SMALL_SAMPLE_LABEL, SMALL_SAMPLE_THRESHOLD, smallSampleTitle } from '../utils/sampleSize'
-import { BASKET_EVENT } from '../services/analysisBasket'
 import AppLink from '../utils/AppLink'
 import { useAuth } from '../services/auth'
-import React, { useEffect, useId, useRef, useState } from 'react'
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import defaults from '../data/operationsData'
 import './OperationsAnalysis.css'
 
@@ -34,8 +33,10 @@ function originalUrl(link) {
 }
 
 /** 운영 항목별 후기 분석 섹션. p는 식스샵의 property 객체와 같습니다. */
-export default function OperationsAnalysis({ data = defaults, onSelectionChange, onSavedChange, channel = '전체', onOpenEvidence, storageKey = STORAGE_KEY, festival_id }) {
+export default function OperationsAnalysis({ data = defaults, onSelectionChange, onSavedChange, channel = '전체', onOpenEvidence, storageKey: legacyStorageKey = STORAGE_KEY, festival_id }) {
   const { user } = useAuth()
+  const storageKey = festival_id || legacyStorageKey
+  const accountTasks = useAccountTasks()
   const navigate = useNavigate()
   const [reviewInvitation,setReviewInvitation] = useState(false)
   const [taskInvitation,setTaskInvitation] = useState(null)
@@ -46,14 +47,10 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
   const [sort, setSort] = useState('relevance')
   const [reviewPagination, setReviewPagination] = useState({ context: '', page: 1 })
   const [expanded, setExpanded] = useState(false)
-  const [basket, setBasket] = useState(() => loadAnalysisTasks(storageKey))
-  const saved = basket.items
+  const saved = useMemo(() => accountTasks.tasks.filter(row => row.kind === 'analysis' && row.scope === storageKey).map(row => row.key), [accountTasks.tasks, storageKey])
+  const basket = { error: !!accountTasks.error }
   const [saveFailure, setSaveFailure] = useState(null)
-  const restoreTasks = () => {
-    const next = loadAnalysisTasks(storageKey)
-    setBasket(next)
-    if (!next.error) setSaveFailure(null)
-  }
+  const restoreTasks = () => accountTasks.reload()
   const openCriteria = useAnalysisCriteria()
   const id = useId().replaceAll(':', '')
   const p = data
@@ -104,14 +101,14 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
       navigate(authUrl(mode, `/?screen=SCR_02&festival_id=${encodeURIComponent(festival_id)}`))
     } catch { setTaskError('선택한 과제를 임시 보관하지 못했어요. 브라우저 저장소 설정을 확인해 주세요.') }
   }
-  const persistTask = (key, adding) => {
-    if (key === null || basket.error) return
+  const persistTask = async (key, adding) => {
+    if (key === null || accountTasks.loading) return
     try {
-      const items = changeAnalysisTask(storageKey, key, adding)
-      setBasket({ items, error: false })
+      const task = { kind: 'analysis', scope: storageKey, key }
+      await (adding ? accountTasks.save(task) : accountTasks.remove(task))
       setSaveFailure(null)
       setTaskNotice(`${key.replace('|', ' · ')} 과제를 ${adding ? '담았어요.' : '제거했어요.'}`)
-      window.dispatchEvent(new Event(BASKET_EVENT))
+
     } catch {
       setSaveFailure({ key, adding })
       return
@@ -144,7 +141,8 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
           </defs>
         </svg>
         <div className="main-analysis">
-          {basket.error && <div className="analysis-save-error" role="alert"><strong>저장한 과제를 불러오지 못했어요.</strong><p>기존 데이터는 변경하지 않았어요. 브라우저 저장소 설정을 확인한 뒤 다시 시도해 주세요.</p><button type="button" onClick={restoreTasks}>과제 다시 불러오기</button></div>}
+          {accountTasks.loading && <p role="status">과제를 계정과 동기화하는 중입니다.</p>}
+          {basket.error && <div className="analysis-save-error" role="alert"><strong>저장한 과제를 불러오지 못했어요.</strong><p>기존 데이터는 변경하지 않았어요. 서버 연결을 확인한 뒤 다시 시도해 주세요.</p><button type="button" onClick={restoreTasks}>과제 다시 불러오기</button></div>}
           <div className="section-heading">
             <h2>{p.sectionTitle}</h2>
             <button type="button" className="text-button" onClick={openCriteria}>{icon('info')}{p.basisButtonLabel}</button>
@@ -176,7 +174,7 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
                     <thead><tr><th scope="col">세부 문제</th><th scope="col">운영 항목</th><th scope="col">부정 문장</th><th scope="col">항목 내 비중</th><th scope="col">과제 담기</th></tr></thead>
                     <tbody>{shown.map(issue => <tr key={keyOf(issue)} className={currentKey === keyOf(issue) ? 'selected' : ''} onClick={() => setIssueKey(keyOf(issue))}>
                       <td><button type="button" className="issue-button" aria-pressed={currentKey === keyOf(issue)} aria-label={`${issue.topicName} ${issue.name}`} onClick={() => setIssueKey(keyOf(issue))}>{issue.name}</button></td>
-                      <td><span className="category-label">{issue.topicName}</span></td><td className="negative-count">{issue.negativeCount}건</td><td className="share-cell">{issue.shareRatio}%<small>{issue.negativeCount}/{p.topics.find(item => item.name === issue.topicName)?.mentionCount}건</small></td><td><button type="button" className={`scr02-add-task${saved.includes(keyOf(issue)) ? ' added' : ''}`} aria-label={`${issue.topicName} ${issue.name} 과제 담기`} aria-pressed={saved.includes(keyOf(issue))} disabled={basket.error} onClick={event => { event.stopPropagation(); toggleIssueSaved(keyOf(issue)) }}>{saved.includes(keyOf(issue)) ? '✓ 담김' : '+ 과제 담기'}</button>{saveFailure?.key===keyOf(issue)&&<div className="analysis-save-error compact" role="alert"><span>{saveFailure.adding?'저장하지 못했어요.':'제거하지 못했어요.'}</span><button type="button" onClick={()=>persistTask(saveFailure.key,saveFailure.adding)}>다시 시도</button></div>}</td>
+                      <td><span className="category-label">{issue.topicName}</span></td><td className="negative-count">{issue.negativeCount}건</td><td className="share-cell">{issue.shareRatio}%<small>{issue.negativeCount}/{p.topics.find(item => item.name === issue.topicName)?.mentionCount}건</small></td><td><button type="button" className={`scr02-add-task${saved.includes(keyOf(issue)) ? ' added' : ''}`} aria-label={`${issue.topicName} ${issue.name} 과제 담기`} aria-pressed={saved.includes(keyOf(issue))} disabled={basket.error || accountTasks.loading} onClick={event => { event.stopPropagation(); toggleIssueSaved(keyOf(issue)) }}>{saved.includes(keyOf(issue)) ? '✓ 담김' : '+ 과제 담기'}</button>{saveFailure?.key===keyOf(issue)&&<div className="analysis-save-error compact" role="alert"><span>{saveFailure.adding?'저장하지 못했어요.':'제거하지 못했어요.'}</span><button type="button" onClick={()=>persistTask(saveFailure.key,saveFailure.adding)}>다시 시도</button></div>}</td>
                     </tr>)}</tbody>
                   </table></div>
                   <div className="problem-foot"><span className="small-note">{p.issueFootNote}</span><button type="button" hidden={matching.length <= limit} className={`text-button${expanded ? ' expanded' : ''}`} aria-expanded={expanded} onClick={toggleExpanded}><span>{expanded ? p.collapseLabel : format(p.showAllLabel, { count: matching.length })}</span>{icon('down')}</button></div>
@@ -198,7 +196,7 @@ export default function OperationsAnalysis({ data = defaults, onSelectionChange,
                   {Array.from({ length: reviewPageCount }, (_, index) => index + 1).map(page => <button type="button" key={page} aria-label={`후기 ${page}페이지`} aria-current={reviewPage === page ? 'page' : undefined} onClick={() => goReviewPage(page)}>{page}</button>)}
                   <button type="button" aria-label="다음 후기 페이지" disabled={reviewPage === reviewPageCount} onClick={() => goReviewPage(reviewPage + 1)}>›</button>
                 </nav>}
-                <div className="save-section"><button type="button" className="scr02-evidence-link" disabled={!current} onClick={() => onOpenEvidence?.({ topic: current.topicName, tag: current.name, channel, sentiment: '부정' })}>후기 근거 전체 보기(필터·원문) →</button><p className="save-context"><span>{p.saveContextLabel}</span><strong>{current && `${current.topicName} · ${current.name}`}</strong></p><button type="button" className={`button primary save-button${isSaved ? ' saved' : ''}`} disabled={!current || basket.error} aria-pressed={isSaved} onClick={toggleSaved}>{icon('plus','icon-add')}{icon('check','icon-saved')}<span>{isSaved ? p.savedLabel : p.saveLabel}</span></button>{saveFailure?.key===currentKey&&<div className="analysis-save-error compact" role="alert"><span>{saveFailure.adding?'과제를 저장하지 못했어요.':'과제를 제거하지 못했어요.'} 브라우저 저장 공간이나 설정을 확인해 주세요.</span><button type="button" onClick={()=>persistTask(saveFailure.key,saveFailure.adding)}>다시 시도</button></div>}<p className="save-disclaimer">{isSaved ? p.savedNote : p.saveNote}</p></div>
+                <div className="save-section"><button type="button" className="scr02-evidence-link" disabled={!current} onClick={() => onOpenEvidence?.({ topic: current.topicName, tag: current.name, channel, sentiment: '부정' })}>후기 근거 전체 보기(필터·원문) →</button><p className="save-context"><span>{p.saveContextLabel}</span><strong>{current && `${current.topicName} · ${current.name}`}</strong></p><button type="button" className={`button primary save-button${isSaved ? ' saved' : ''}`} disabled={!current || basket.error || accountTasks.loading} aria-pressed={isSaved} onClick={toggleSaved}>{icon('plus','icon-add')}{icon('check','icon-saved')}<span>{isSaved ? p.savedLabel : p.saveLabel}</span></button>{saveFailure?.key===currentKey&&<div className="analysis-save-error compact" role="alert"><span>{saveFailure.adding?'과제를 저장하지 못했어요.':'과제를 제거하지 못했어요.'} 서버 연결을 확인하고 다시 시도해 주세요.</span><button type="button" onClick={()=>persistTask(saveFailure.key,saveFailure.adding)}>다시 시도</button></div>}<p className="save-disclaimer">{isSaved ? p.savedNote : p.saveNote}</p></div>
               </aside>
             </div>
           </section>

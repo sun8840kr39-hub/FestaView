@@ -54,7 +54,7 @@ export default function AnalysisPage({ openRequest }) {
       <AnalysisSummary data={{totalCount:loaded.summary.overall.total,mentionCount:loaded.summary.categories.reduce((sum,row)=>sum+row.total,0),negativeCount:loaded.summary.overall.negative,positiveCount:loaded.summary.overall.positive,showPositive:true}} />
       </div>
       <div id="analysis-tasks" className="fv-analysis-section">
-      <OperationsAnalysis festival_id={displayFestivalId} key={displayFestivalId} storageKey={`festaview-issues-${displayFestivalId}`} data={data} channel={channel} onSavedChange={setSaved} onOpenEvidence={setEvidence} />
+      <OperationsAnalysis festival_id={displayFestivalId} key={`${user?.user_id || 'guest'}:${displayFestivalId}`} storageKey={`festaview-issues-${displayFestivalId}`} data={data} channel={channel} onSavedChange={setSaved} onOpenEvidence={setEvidence} />
       </div>
       <div id="analysis-expressions" className="fv-analysis-section">
         <SentimentCloud festivalId={displayFestivalId} categories={loaded.summary.categories} channel={channel} />
@@ -62,6 +62,6 @@ export default function AnalysisPage({ openRequest }) {
       {evidence&&<LiveEvidence reviews={loaded.reviews} initial={evidence} festival_id={displayFestivalId} onClose={()=>setEvidence(null)} />}
     </DataRefreshFrame>}
     <div id="analysis-timing" className="fv-analysis-section"><TimingBubbles /></div>
-    <dialog ref={dialog} className="analysis-top-dialog" onClose={()=>setPanel(null)} onCancel={event=>{event.preventDefault();dialog.current.close();setPanel(null)}} aria-label={panel==='tasks'?'저장한 개선 과제':'축제 분석 도움말'}><h2>{panel==='tasks'?'저장한 개선 과제':'축제 분석 도움말'}</h2>{panel==='tasks'?<><ul>{saved.map(value=><li key={value}>{value.replace('|',' · ')}</li>)}</ul>{!saved.length&&<p>아직 저장한 개선 과제가 없습니다.</p>}<p>이 과제 목록은 현재 브라우저에만 저장됩니다.</p></>:<AnalysisHelp />}<button onClick={()=>{dialog.current.close();setPanel(null)}}>확인</button></dialog>
+    <dialog ref={dialog} className="analysis-top-dialog" onClose={()=>setPanel(null)} onCancel={event=>{event.preventDefault();dialog.current.close();setPanel(null)}} aria-label={panel==='tasks'?'저장한 개선 과제':'축제 분석 도움말'}><h2>{panel==='tasks'?'저장한 개선 과제':'축제 분석 도움말'}</h2>{panel==='tasks'?<><ul>{saved.map(value=><li key={value}>{value.replace('|',' · ')}</li>)}</ul>{!saved.length&&<p>아직 저장한 개선 과제가 없습니다.</p>}<p>이 과제 목록은 로그인한 계정에 저장되어 다른 기기에서도 확인할 수 있습니다.</p></>:<AnalysisHelp />}<button onClick={()=>{dialog.current.close();setPanel(null)}}>확인</button></dialog>
   </div>
 }

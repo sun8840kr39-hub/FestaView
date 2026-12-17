@@ -1,3 +1,7 @@
+import DataRefreshFrame from '../components/DataRefreshFrame'
+import WorkspaceLoading from '../components/WorkspaceLoading'
+import { readWorkspaceSnapshot, writeWorkspaceSnapshot } from '../services/workspaceSnapshots'
+import WorkspaceEvidence from '../components/WorkspaceEvidence'
 import ErrorState from '../components/ErrorState'
 import ContextTaskList from '../components/ContextTaskList'
 import { useAnalysisBasketSnapshot, connectProjectTasks, disconnectProjectTask, selectedEvidenceRequests } from '../services/analysisBasket'
@@ -54,7 +58,7 @@ const PROJECT_CONDITIONS = [
     description: '실행하기 어려운 조건도 함께 알려 주세요.',
     options: ['예산 제한', '인력 부족', '공간 제약', '주차 여건', '기상 변수', '운영 시간', '민원 가능성', '미정'],
     customLabel: '선택한 제약 수정·추가',
-    customPlaceholder: '예: 상설 시설 설치 불가',
+    customPlaceholder: '예: 총예산 9억 원, 4일 운영, 일 인력 180명, 상설 시설 설치 불가',
   },
 ]
 
@@ -258,9 +262,11 @@ export default function WorkspacePage({ guideOpen, onCloseGuide }) {
   const location = useLocation()
   const navigate = useNavigate()
   const project_id = new URLSearchParams(location.search).get('project_id')
-  const [projects, setProjects] = useState(null)
+  const listSnapshotKey = `list:${user.user_id}:${user.plan_type}:${user.subscription_mode || ''}`
+  const [projects, setProjects] = useState(() => readWorkspaceSnapshot(listSnapshotKey)?.projects ?? null)
+  const [refreshing, setRefreshing] = useState(false)
   const [loadFailure, setLoadFailure] = useState(null)
-  const [festivals, setFestivals] = useState([])
+  const [festivals, setFestivals] = useState(() => readWorkspaceSnapshot(listSnapshotKey)?.festivals || [])
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const [creating, setCreating] = useState(false)
@@ -287,6 +293,7 @@ export default function WorkspacePage({ guideOpen, onCloseGuide }) {
 
   useEffect(() => {
     const controller = new AbortController()
+    setRefreshing(true)
     Promise.all([
       workspaceApi(`/projects?user_id=${encodeURIComponent(user.user_id)}`, { signal: controller.signal }),
       workspaceApi('/festivals', { signal: controller.signal }),
@@ -297,9 +304,13 @@ export default function WorkspacePage({ guideOpen, onCloseGuide }) {
       setFestivals(festivalList.data || [])
     }).catch(err => {
       if (!controller.signal.aborted) { setError(err.message); setLoadFailure(err) }
-    })
+    }).finally(() => { if (!controller.signal.aborted) setRefreshing(false) })
     return () => controller.abort()
   }, [user.user_id, retry])
+
+  useEffect(() => {
+    if (projects) writeWorkspaceSnapshot(listSnapshotKey, { projects, festivals })
+  }, [listSnapshotKey, projects, festivals])
 
   useEffect(() => {
     if (!projects?.length) {
@@ -510,6 +521,7 @@ export default function WorkspacePage({ guideOpen, onCloseGuide }) {
     issueOptions.length > 0 && issueOptions.every(issue => selectedIssues.includes(issue.id))
   if (!projects && loadFailure) return <ErrorState compact error={loadFailure} onRetry={() => { setLoadFailure(null); setError(''); setRetry(value => value + 1) }} />
   return <div className="fv-workroom">
+    {projects && <DataRefreshFrame pending={refreshing} error=""><span className="sr-only">프로젝트 목록 갱신</span></DataRefreshFrame>}
     {guideOpen && <div className="wr-help-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onCloseGuide() }}>
       <section className="wr-help-dialog" role="dialog" aria-modal="true" aria-labelledby="workspace-guide-title">
         <button type="button" className="wr-help-close" aria-label="이용 안내 닫기" onClick={onCloseGuide}>×</button>
@@ -829,7 +841,7 @@ export default function WorkspacePage({ guideOpen, onCloseGuide }) {
 </div>
 </div>}
 
-    {!projects ? <p role="status">프로젝트를 불러오는 중입니다.</p> : project_id ? project ? <>
+    {!projects ? <WorkspaceLoading label="프로젝트 목록을 불러오고 있어요." /> : project_id ? project ? <>
       <div className="wr-projectbar">
         <button className="text-button" onClick={() => navigate('/?screen=SCR_04')}>← 프로젝트 목록</button>
         <label><span className="sr-only">프로젝트 전환</span><select value={project_id} onChange={event => openProject(event.target.value)}>{projects.map(item => <option key={item.project_id} value={item.project_id}>{item.title}</option>)}</select></label>
@@ -941,8 +953,12 @@ export function Workroom({ project, user }) {
   const [work, setWork] = useState(() => readSavedWork(user.user_id, project.project_id, project.event_conditions))
   const [editingSettings, setEditingSettings] = useState(false)
   const [settingsDraft, setSettingsDraft] = useState(() => work.settings || DEFAULT_SETTINGS)
-  const [data, setData] = useState(null)
-  const [projectDocs, setProjectDocs] = useState([])
+  const comparisonSnapshotKey = `compare:${user.user_id}:${user.plan_type}:${project.project_id}`
+  const docsSnapshotKey = `docs:${user.user_id}:${project.project_id}`
+  const [data, setData] = useState(() => readWorkspaceSnapshot(comparisonSnapshotKey))
+  const [comparisonLoading, setComparisonLoading] = useState(false)
+  const [comparisonError, setComparisonError] = useState('')
+  const [projectDocs, setProjectDocs] = useState(() => readWorkspaceSnapshot(docsSnapshotKey) || [])
   const [projectDocsLoading, setProjectDocsLoading] = useState(true)
   const [projectDocsError, setProjectDocsError] = useState('')
   const [error, setError] = useState('')
@@ -963,6 +979,7 @@ export function Workroom({ project, user }) {
   const [file, setFile] = useState(null)
   const [busy, setBusy] = useState(false)
   const [requestingReview, setRequestingReview] = useState(false)
+  const [evidence, setEvidence] = useState(null)
   const locked = useRef(false)
   const fileInput = useRef(null)
   const comparisonRef = useRef(null)
@@ -977,26 +994,30 @@ export function Workroom({ project, user }) {
 
   useEffect(() => {
     const controller = new AbortController()
+    setComparisonLoading(true)
+    setComparisonError('')
     loadWorkspaceComparison({ project_id: project.project_id, festival_id: project.festival_id }, controller.signal)
       .then(result => {
         setError('')
         setData(result)
+        writeWorkspaceSnapshot(comparisonSnapshotKey, result)
         setActive(previous => previous || comparisonTasks(result)[0]?.id || '')
       })
-      .catch(err => { if (!controller.signal.aborted) setError(err.message) })
+      .catch(err => { if (!controller.signal.aborted) setComparisonError(err.message) })
+      .finally(() => { if (!controller.signal.aborted) setComparisonLoading(false) })
     return () => controller.abort()
-  }, [project.project_id, project.festival_id, revision])
+  }, [project.project_id, project.festival_id, revision, comparisonSnapshotKey])
 
   useEffect(() => {
     const controller = new AbortController()
     setProjectDocsLoading(true)
     setProjectDocsError('')
     workspaceApi(`/projects/${encodeURIComponent(project.project_id)}/docs`, { signal: controller.signal })
-      .then(result => setProjectDocs(result.data || []))
+      .then(result => { setProjectDocs(result.data || []); writeWorkspaceSnapshot(docsSnapshotKey, result.data || []) })
       .catch(err => { if (!controller.signal.aborted) setProjectDocsError(err.message) })
       .finally(() => { if (!controller.signal.aborted) setProjectDocsLoading(false) })
     return () => controller.abort()
-  }, [project.project_id, revision])
+  }, [project.project_id, revision, docsSnapshotKey])
 
   useEffect(() => {
     try {
@@ -1157,7 +1178,7 @@ export function Workroom({ project, user }) {
     let requests
     try { requests = selectedEvidenceRequests(selected) } catch (err) { setError(err.message); return }
     locked.current = true; setBusy(true); setError(''); setNotice('')
-    const sections = []; const failures = []
+    const sections = []; const failures = []; let fallbackCount = 0
     const currentSettings = work.settings || DEFAULT_SETTINGS
 
     for (const selection of requests) {
@@ -1179,11 +1200,19 @@ export function Workroom({ project, user }) {
         if (!result.inputs?.selected_review_ids || result.inputs.selected_review_ids.length !== review_ids.length || !result.inputs.selected_review_ids.every(id => review_ids.includes(id))) {
           throw new Error('선택 근거 기능이 반영된 백엔드 서버를 다시 실행해 주세요.')
         }
+        const reflected = result.inputs?.event_conditions
+        const expected = Object.entries(currentSettings).filter(([,value]) => typeof value === 'string' && value.trim())
+        if (!reflected || expected.some(([key,value]) => reflected[key] !== value.trim())) {
+          throw new Error('행사 조건을 초안 생성에 반영하지 못했습니다. 최신 백엔드 서버로 실행 중인지 확인해 주세요.')
+        }
+        const isFallback = result.generator === 'fallback_template'
+        if (isFallback) fallbackCount += 1
         const draft = result.result
         sections.push(
           `${result.category_name} — ${draft.action_title}\n` +
           `선택한 과제: ${selected.filter(item => item.category_id === category_id).map(item => item.name).join(', ')}\n` +
           `활용한 후기: ${result.result.evidence_review_ids.join(', ')}\n\n` +
+          `■ 작성 방식\n${isFallback ? '기본 템플릿 초안 · AI 생성 결과가 아닙니다.' : 'AI 생성 초안 · 내용 검토가 필요합니다.'}\n\n` +
           `■ 후기 근거\n${draft.issue_evidence}\n\n` +
           `■ 보완 초안\n${draft.ai_draft}\n\n` +
           `■ 개선 후보\n${(draft.improvement_candidates || []).map(item => `- ${item}`).join('\n')}\n\n` +
@@ -1205,7 +1234,7 @@ export function Workroom({ project, user }) {
         draft: `${headerMeta}\n\n${project.title} 개선 기획안 초안\n\n${sections.join('\n\n────────────────\n\n')}`,
       }))
       setStep('draft')
-      setNotice('우리 행사 조건과 선택한 근거를 반영한 초안을 생성했습니다.')
+      setNotice(fallbackCount ? `행사 조건을 반영한 초안을 만들었습니다. ${fallbackCount}개 항목은 AI 대신 기본 템플릿으로 작성됐으니 내용을 확인해 주세요.` : '우리 행사 조건과 선택한 근거를 반영한 AI 초안을 생성했습니다.')
     }
     if (failures.length) setError(`일부 항목을 생성하지 못했습니다: ${failures.join(' / ')}`)
     locked.current = false; setBusy(false)
@@ -1284,7 +1313,7 @@ export function Workroom({ project, user }) {
         <div><h2 id="project-documents-title">프로젝트 자료</h2><p>등록한 운영 자료는 아래 과제와 방문객 후기 대조에 활용돼요.</p></div>
         <button type="button" className="btn primary" disabled={busy} onClick={() => setDocumentPanelOpen(true)}>자료 등록</button>
       </div>
-      {projectDocsLoading ? <p className="wr-project-documents-state">자료를 확인하는 중이에요.</p> : projectDocsError ? <p className="wr-project-documents-state" role="alert">{projectDocsError}</p> : projectDocumentGroups.length ? <details className="wr-project-document-list"><summary>활용 가능한 자료 {projectDocumentGroups.length}건 보기</summary><ul>{projectDocumentGroups.map(doc => <li key={doc.title}><span title={doc.title}>{doc.title}</span><em>{doc.scope === 'project' ? '이 프로젝트에 등록됨' : '참고 축제 공용 자료'}</em></li>)}</ul></details> : <p className="wr-project-documents-state">아직 등록한 자료가 없어요. 운영계획서나 제안요청서를 등록해 후기 근거와 대조해 보세요.</p>}
+      {projectDocsLoading && !projectDocs.length ? <p className="wr-project-documents-state">자료를 확인하는 중이에요.</p> : projectDocsError ? <p className="wr-project-documents-state" role="alert">{projectDocsError}</p> : projectDocumentGroups.length ? <details className="wr-project-document-list"><summary>활용 가능한 자료 {projectDocumentGroups.length}건 보기</summary><ul>{projectDocumentGroups.map(doc => <li key={doc.title}><span title={doc.title}>{doc.title}</span><em>{doc.scope === 'project' ? '이 프로젝트에 등록됨' : '참고 축제 공용 자료'}</em></li>)}</ul></details> : <p className="wr-project-documents-state">아직 등록한 자료가 없어요. 운영계획서나 제안요청서를 등록해 후기 근거와 대조해 보세요.</p>}
     </section>
 
     {editingSettings && <section className="panel wr-settings-panel" aria-label="우리 행사 조건 설정">
@@ -1385,14 +1414,14 @@ export function Workroom({ project, user }) {
       <small>등록 자료는 현재 프로젝트에만 저장되며, 이 프로젝트의 후기 대조와 초안 작성에 활용됩니다.</small><div className="wr-actions"><button type="button" className="btn" disabled={busy} onClick={() => setDocumentPanelOpen(false)}>취소</button><button className="btn primary" disabled={busy || (!file && !docText.trim())}>{busy ? '자료를 등록하는 중…' : '자료 등록하고 대조하기'}</button></div>
     </form></div>}
 
-    {step === 'compare' && (!data ? <p role="status">문서와 후기 근거를 불러오는 중입니다.</p> : <>
+    {step === 'compare' && <div className="wr-content-stable">{!data ? comparisonError ? <ErrorState compact error={comparisonError} onRetry={() => setRevision(value => value + 1)} /> : <WorkspaceLoading label="문서와 후기 근거를 불러오고 있어요." /> : <DataRefreshFrame pending={comparisonLoading} error={comparisonError} onRetry={() => setRevision(value => value + 1)}>
       <section className="panel"><div className="panel-heading wr-task-panel-heading"><div><h2>프로젝트에 연결한 과제 <span className="count-text">{tasks.length}</span></h2><p className="heading-hint">과제명을 누르면 아래에서 후기 근거와 공식 자료를 대조할 수 있어요.</p></div><div className="wr-task-toolbar">{!connecting && hasAvailableCandidates && <button className="btn" onClick={importTasks}>분석 과제 추가</button>}<div className="wr-view-switch" role="group" aria-label="과제 보기 방식"><button type="button" className={taskView === 'priority' ? 'active' : ''} aria-pressed={taskView === 'priority'} onClick={() => setTaskView('priority')}>우선순위</button><button type="button" className={taskView === 'category' ? 'active' : ''} aria-pressed={taskView === 'category'} onClick={() => setTaskView('category')}>운영 항목별</button></div></div></div>
         {tasks.length > 0 && <div className="table-scroll"><table className={`task-table${taskView === 'category' ? ' grouped' : ''}`}><thead><tr><th><input type="checkbox" aria-label="현재 목록의 과제를 모두 초안에 포함" checked={tasks.every(taskItem => work.selected.includes(taskItem.id))} onChange={event => setTaskSelection(tasks.map(taskItem => taskItem.id), event.target.checked)} /></th>{taskView === 'priority' ? <><th>운영 항목</th><th>개선 과제명</th></> : <th colSpan="2">세부 과제</th>}<th>연결된 부정 후기 · 항목 내 비중</th><th><span className="sr-only">과제 더보기</span></th></tr></thead>{taskView === 'priority' ? <tbody>{prioritizedTasks.map(taskItem => renderTaskRow(taskItem))}</tbody> : taskGroups.map(group => { const groupIds = group.tasks.map(taskItem => taskItem.id); const groupSelected = groupIds.every(id => work.selected.includes(id)); return <tbody key={group.categoryName}><tr className="wr-task-group-row"><td><input type="checkbox" aria-label={`${group.categoryName} 과제 모두 초안에 포함`} checked={groupSelected} onChange={event => setTaskSelection(groupIds, event.target.checked)} /></td><td colSpan="4"><div className="wr-task-group-title"><strong>{group.categoryName}</strong><span>{group.tasks.length}개 과제</span></div></td></tr>{group.tasks.map(taskItem => renderTaskRow(taskItem, true))}</tbody>})}</table></div>}
         {!tasks.length && <div className="empty-state"><p>아직 연결한 과제가 없습니다. 축제 분석에서 과제를 담아 이 프로젝트에 추가해 보세요.</p>{hasAvailableCandidates && <button className="btn primary" onClick={importTasks}>분석 과제 추가</button>}<AppLink className="btn" href={`/?screen=SCR_02&festival_id=${project.festival_id}`}>축제 분석 보기</AppLink></div>}
       </section>
-      {task && <section className="panel" ref={comparisonRef}><div className="panel-heading"><div><h2>기획서·후기 대조</h2><p className="heading-hint">{task.category_name} · {task.name}</p></div><span className="badge">부정 후기 {task.count}건 · {task.percent}%</span></div><div className="compare-columns"><div className="compare-column"><h3>등록 자료의 관련 내용</h3><p className="wr-compare-hint">이 과제와 같은 운영 항목으로 분류된 내용만 보여줘요.</p>{documentGroups.length ? documentGroups.map((doc, index) => <article className="document-excerpt" key={`${doc.title}-${index}`}><strong title={doc.title}>{doc.title}</strong>{doc.excerpts.length > 1 && <small>관련 조항 {doc.excerpts.length}개</small>}<blockquote>{doc.excerpts[0]}</blockquote></article>) : <div className="empty-state"><p>이 항목에 연결된 운영 자료가 없습니다.</p><button className="btn" onClick={() => navigate('/?screen=SCR_04')}>자료 등록하기</button></div>}</div><div className="compare-column"><h3>방문객 후기 근거</h3><ul className="quote-list">{task.reviews.map(review => <li key={review.review_id}><p>“{review.content}”</p><small>{review.source} · {review.created_at}</small></li>)}</ul>{!task.reviews.length && <p>현재 조회한 표본에 이 문제의 후기 문장이 없습니다.</p>}<AppLink className="text-button" href={`/?screen=SCR_02&festival_id=${project.festival_id}&evidence=${encodeURIComponent(JSON.stringify({ topic: task.category_name, tag: task.name }))}`}>후기 근거 더 보기 →</AppLink></div></div></section>}
+      {task && <section className="panel" ref={comparisonRef}><div className="panel-heading"><div><h2>기획서·후기 대조</h2><p className="heading-hint">{task.category_name} · {task.name}</p></div><span className="badge">부정 후기 {task.count}건 · {task.percent}%</span></div><div className="compare-columns"><div className="compare-column"><h3>등록 자료의 관련 내용</h3><p className="wr-compare-hint">이 과제와 같은 운영 항목으로 분류된 내용만 보여줘요.</p>{documentGroups.length ? documentGroups.map((doc, index) => <article className="document-excerpt" key={`${doc.title}-${index}`}><strong title={doc.title}>{doc.title}</strong>{doc.excerpts.length > 1 && <small>관련 조항 {doc.excerpts.length}개</small>}<blockquote>{doc.excerpts[0]}</blockquote></article>) : <div className="empty-state"><p>이 항목에 연결된 운영 자료가 없습니다.</p><button className="btn" onClick={() => navigate('/?screen=SCR_04')}>자료 등록하기</button></div>}</div><div className="compare-column"><h3>방문객 후기 근거</h3><ul className="quote-list">{task.reviews.map(review => <li key={review.review_id}><p>“{review.content}”</p><small>{review.source} · {review.created_at}</small></li>)}</ul>{!task.reviews.length && <p>현재 조회한 표본에 이 문제의 후기 문장이 없습니다.</p>}<button type="button" className="text-button" onClick={() => setEvidence({ topic: task.category_name, tag: task.name, sentiment: '부정', channel: '전체' })}>후기 근거 더 보기 →</button>{evidence && <WorkspaceEvidence festivalId={project.festival_id} initial={evidence} onClose={() => setEvidence(null)} />}</div></div></section>}
       <div className="wr-generation"><span>초안에 포함할 과제 <strong>{selected.length}개</strong><small>체크한 과제에 연결된 후기 근거만 사용해 초안을 작성합니다.</small></span><button className="btn primary" disabled={busy || !selected.length} onClick={generate}>{busy ? '초안을 작성하는 중…' : work.draft ? '선택한 과제로 초안 다시 생성 →' : '선택한 과제로 초안 작성 →'}</button></div>
-    </>)}
+    </DataRefreshFrame>}</div>}
 
     {step === 'draft' && <section className="panel wr-draft"><div className="panel-heading"><div><h2>개선 기획안 초안</h2><p className="heading-hint">내용을 검토·수정한 후 제안서와 운영계획에 활용하세요.</p></div><div className="wr-actions"><button className="btn" disabled={busy} onClick={() => setStep('compare')}>과제 다시 선택</button>{work.draft && <>{getPlanAccess(user).isEnterprise && <button className="btn wr-request-review" disabled={busy || requestingReview} onClick={requestReview}>{requestingReview ? '요청 중…' : '검토 요청'}</button>}<button className="btn" onClick={copy}>초안 복사</button><button className="btn" onClick={download}>TXT 저장</button><button className="btn" onClick={print}>인쇄·PDF 저장</button></>}</div></div>{work.draft ? <textarea aria-label="개선 기획안 초안 편집" value={work.draft} onChange={event => setWork(previous => ({ ...previous, draft: event.target.value }))} /> : <div className="empty-state"><h3>초안에 포함할 과제를 선택해 주세요.</h3><p>기획서·후기 대조 단계에서 과제를 고른 뒤 초안을 작성할 수 있어요.</p><button className="btn" onClick={() => setStep('compare')}>과제 선택하기</button></div>}<p className="wr-draft-note">과제를 다시 선택해 새로 생성하기 전까지 현재 초안은 그대로 유지됩니다.</p></section>}
   </>

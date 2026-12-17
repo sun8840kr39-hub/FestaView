@@ -17,7 +17,7 @@ export default function AuthPage({ mode = 'login' }) {
     : ['evidence', 'term_evidence', 'timing_evidence'].some(key => returnParams.has(key))
       ? '가입·로그인 후 선택한 조건의 후기 근거로 돌아갑니다.'
       : returnParams.get('screen') === 'SCR_02'
-        ? '가입·로그인 후 보던 축제 분석으로 돌아갑니다. 담은 과제는 이 브라우저에 유지돼요.'
+        ? '가입·로그인 후 보던 축제 분석으로 돌아갑니다. 담은 과제는 계정에 저장되어 다른 기기에서도 확인할 수 있어요.'
         : ''
   const [values, setValues] = useState({ name: '', email: '', password: '', confirm: '' })
   const [errors, setErrors] = useState({})

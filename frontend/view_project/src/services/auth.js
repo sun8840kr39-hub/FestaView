@@ -1,3 +1,4 @@
+import { clearWorkspaceSnapshots } from './workspaceSnapshots'
 import { useSyncExternalStore } from 'react'
 const KEY = 'festaview-auth-token'
 let state = { user: null, status: 'checking' }
@@ -13,7 +14,7 @@ export async function authRequest(path, { method = 'GET', body, token = readToke
   if (!response.ok || !data.ok) { const error = new Error(data.error || '요청을 처리하지 못했습니다.'); error.status = response.status; throw error }
   return data
 }
-export function logout() { try {sessionStorage.removeItem(KEY)} catch { /* 저장소 사용 불가 */ } pending = null; emit({ user: null, status: 'anonymous' }) }
+export function logout() { clearWorkspaceSnapshots(); try {sessionStorage.removeItem(KEY)} catch { /* 저장소 사용 불가 */ } pending = null; emit({ user: null, status: 'anonymous' }) }
 export async function initializeAuth() {
   if (pending) return pending
   const token = readToken()

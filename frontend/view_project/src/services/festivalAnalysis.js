@@ -31,9 +31,9 @@ export function operationsView(defaults, summary, reviews, guestLimited = false)
     return { ...defaults, topics, issues: aggregate, allCount: summary.overall.total,
       chartNote: '항목별 전체 등록 문장 기준 · 채널 필터는 후기 근거에만 적용됩니다.',
       issueSortNote: '전체 부정 문장 많은 순', issueFootNote: '비중 = 해당 문제의 전체 부정 문장 ÷ 해당 항목 전체 문장',
-      disclosure: '세부 문제의 건수·비율은 로그인 여부와 관계없이 전체 등록 문장 기준입니다. 비로그인 후기 열람은 선택한 조건별 최대 10문장입니다.',
-      saveNote: '선택한 과제는 현재 브라우저에 보관됩니다.', savedNote: '현재 브라우저에 보관한 과제입니다.' }
+      disclosure: '세부 문제의 건수·비율은 로그인 여부와 관계없이 전체 등록 문장 기준입니다. 무료 회원의 후기 열람은 선택한 조건별 최대 10문장입니다.',
+      saveNote: '선택한 과제는 로그인한 계정에 저장됩니다.', savedNote: '계정에 저장한 과제입니다. 다른 기기에서도 확인할 수 있어요.' }
   }
   const issues = [...grouped.values()].map(item => ({ ...item, shareRatio: Number((item.negativeCount / (topics.find(topic => topic.name === item.topicName)?.mentionCount || 1) * 100).toFixed(1)) }))
-  return { ...defaults, topics, issues, allCount: summary.overall.total, chartNote: '항목별 전체 문장 기준 · 채널 필터는 후기 근거에 적용됩니다.', issueSortNote: '부정 문장 많은 순', issueFootNote: '비중 = 해당 문제의 부정 문장 ÷ 해당 항목 전체 문장', disclosure: guestLimited ? `로그인 전에는 최근 후기 ${reviews.length}건만 세부 문제에 반영됩니다. 로그인하면 전체 후기 기준으로 집계됩니다. 상단 차트는 전체 문장 기준입니다.` : '세부 문제는 부정 문장의 태그별 집계입니다. 태그가 없는 문장은 미분류로 표시합니다.', basisDetails: '전체 수집 기간의 문장 단위 집계입니다. 항목별 부정 문장 수를 해당 항목 전체 문장 수로 나눕니다. 안전·혼잡 표시는 검토 항목이며 사고 발생률이 아닙니다.', saveNote: '선택한 과제는 현재 브라우저에 보관됩니다.', savedNote: '현재 브라우저에 보관한 과제입니다.' }
+  return { ...defaults, topics, issues, allCount: summary.overall.total, chartNote: '항목별 전체 문장 기준 · 채널 필터는 후기 근거에 적용됩니다.', issueSortNote: '부정 문장 많은 순', issueFootNote: '비중 = 해당 문제의 부정 문장 ÷ 해당 항목 전체 문장', disclosure: guestLimited ? `로그인 전에는 최근 후기 ${reviews.length}건만 세부 문제에 반영됩니다. 로그인하면 전체 후기 기준으로 집계됩니다. 상단 차트는 전체 문장 기준입니다.` : '세부 문제는 부정 문장의 태그별 집계입니다. 태그가 없는 문장은 미분류로 표시합니다.', basisDetails: '전체 수집 기간의 문장 단위 집계입니다. 항목별 부정 문장 수를 해당 항목 전체 문장 수로 나눕니다. 안전·혼잡 표시는 검토 항목이며 사고 발생률이 아닙니다.', saveNote: '선택한 과제는 로그인한 계정에 저장됩니다.', savedNote: '계정에 저장한 과제입니다. 다른 기기에서도 확인할 수 있어요.' }
 }

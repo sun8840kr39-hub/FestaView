@@ -1,3 +1,7 @@
+import WorkspaceInvitation from './WorkspaceInvitation'
+import { authUrl } from '../utils/authNavigation'
+import { useAuth } from '../services/auth'
+import { useNavigate } from 'react-router'
 import useRetainedQuery from '../services/useRetainedQuery'
 import DataRefreshFrame from '../components/DataRefreshFrame'
 import HomeEvidencePanel from './HomeEvidencePanel'
@@ -14,6 +18,8 @@ const number = (value, digits = 0) => Number(value).toLocaleString('ko-KR', { mi
 function Icon({ name, size = '' }) { return <svg className={`icon ${size}`} viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: icons[name] || icons.chart }} /> }
 const categoryIcons = { CAT_PARKING: 'car', CAT_WAIT: 'users', CAT_FOOD: 'food', CAT_BOOTH: 'pin' }
 export default function HomeAnalysisPreview({ data = defaults }) {
+  const { user } = useAuth()
+  const navigate = useNavigate()
   const id = useId()
   const [data_type, setDataType] = useState('실제')
   const [festivals, setFestivals] = useState([])
@@ -22,23 +28,23 @@ export default function HomeAnalysisPreview({ data = defaults }) {
   const [listLoading, setListLoading] = useState(true)
   const [retry, setRetry] = useState(0)
   const [evidenceCategory, setEvidenceCategory] = useState(null)
+  const [invitationCategory, setInvitationCategory] = useState(null)
   useEffect(() => {
     const controller = new AbortController()
     setListLoading(true); setListError('')
-    getApi('/festivals', controller.signal).then(body => {
+    getApi('/home/festivals', controller.signal).then(body => {
       setFestivals(body.data); setListLoading(false)
       setFestivalId(previous=>body.data.some(item=>item.festival_id===previous)?previous:body.data.find(item => item.data_type === '실제')?.festival_id || body.data[0]?.festival_id || '')
       if (!body.data.length) setListLoading(false)
     }).catch(e => { if(e.name !== 'AbortError') { setListError(e.message); setListLoading(false) } })
     return () => controller.abort()
   }, [retry])
-  const query=useRetainedQuery(festival_id ? JSON.stringify([festival_id,retry]) : null, async signal=>{
+  const query=useRetainedQuery(festival_id ? JSON.stringify([festival_id,retry,user?.user_id || null]) : null, async signal=>{
     const base=`/festivals/${encodeURIComponent(festival_id)}`
     const optional=promise=>promise.catch(e=>{if(e.name==='AbortError')throw e;return null})
-    const [summary,terms]=await Promise.all([
-      getApi(`${base}/summary`,signal),
-      optional(getApi(`${base}/terms?sentiment=${encodeURIComponent('부정')}&limit=1`,signal)),
-    ])
+    const summary=await getApi(`/home${base}/summary`,signal)
+    if(!user)return {summary,review:null,festival:festivals.find(item=>item.festival_id===festival_id)}
+    const terms=await optional(getApi(`${base}/terms?sentiment=${encodeURIComponent('부정')}&limit=1`,signal))
     // 대표 인용: 가장 많이 나온 부정 표현이 실제로 들어간 부정 후기 중 가장 뚜렷한 문장
     const top=terms?.data?.[0]
     let pool=[]
@@ -83,14 +89,15 @@ export default function HomeAnalysisPreview({ data = defaults }) {
           <div className="operation-rate"><strong className="rate-number">{number(item.negative_pct,1)}<small>%</small></strong><span className="rate-label">부정 문장 비율</span></div>
           <div className="rate-track" title={`전체 ${item.total}문장 중 부정 ${item.negative}문장 (${item.negative_pct}%)`}><div className="rate-fill" style={{width:`${item.negative_pct}%`}} /></div>
           <p className="operation-count">부정 {number(item.negative)}문장 · 전체 {number(item.total)}문장</p>
-          <button className="operation-link" type="button" disabled={loading || !!error} onClick={()=>setEvidenceCategory(item)}><span>후기 근거 보기</span><Icon name="chevron" size="xs" /></button>
+          <button className="operation-link" type="button" disabled={loading || !!error} onClick={()=>user ? setEvidenceCategory(item) : setInvitationCategory(item)}><span>후기 근거 보기</span><Icon name="chevron" size="xs" /></button>
         </article>)}</div>
-        <div className="evidence-peek"><Icon name="quote" /><div className="evidence-peek-copy"><p className="evidence-peek-label">{review ? `${review.source} · ${review.tag_name || '태그 미분류'}` : '후기 근거 미리보기'}</p><p className="evidence-peek-text">{review?.content || '표시할 부정 후기 미리보기가 없습니다.'}</p></div></div>
+        <div className="evidence-peek"><Icon name="quote" /><div className="evidence-peek-copy"><p className="evidence-peek-label">{user && review ? `${review.source} · ${review.tag_name || '태그 미분류'}` : '후기 근거 미리보기'}</p><p className="evidence-peek-text">{!user ? '후기 근거는 회원가입·로그인 후 확인할 수 있어요.' : review?.content || '표시할 부정 후기 미리보기가 없습니다.'}</p></div></div>
         <div className="preview-footer"><p className="analysis-caution"><Icon name="info" size="xs" /><span>{data.cautionLine1}<br />{data.cautionLine2}</span></p><AppLink className="button button-primary" href={`?screen=SCR_02&festival_id=${encodeURIComponent(displayFestival?.festival_id || festival_id)}`}>상세 분석 보기<Icon name="arrow" size="sm" /></AppLink></div>
       </>}
       </DataRefreshFrame>
     </div>
   </section></div></div></div>
-  {evidenceCategory && <HomeEvidencePanel key={`${festival_id}-${evidenceCategory.category_id}`} festivalId={festival_id} category={evidenceCategory} onClose={()=>setEvidenceCategory(null)}/>}
+  {invitationCategory && !user && <WorkspaceInvitation variant="reviews" onClose={()=>setInvitationCategory(null)} onAuthenticate={mode=>navigate(authUrl(mode,`/?screen=SCR_02&festival_id=${encodeURIComponent(festival_id)}&evidence=${encodeURIComponent(JSON.stringify({topic:invitationCategory.category_name,tag:'전체',sentiment:'전체',channel:'전체'}))}`))}/>}
+  {user && evidenceCategory && <HomeEvidencePanel key={`${festival_id}-${evidenceCategory.category_id}`} festivalId={festival_id} category={evidenceCategory} onClose={()=>setEvidenceCategory(null)}/>}
   </>
 }

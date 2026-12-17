@@ -14,7 +14,7 @@ import { authUrl } from '../utils/authNavigation'
 export default function GlobalTimingEvidence({selection,onClose}) {
   const ref=useRef(null),timer=useRef(null)
   const [closing,setClosing]=useState(false),[page,setPage]=useState(0),[notice,setNotice]=useState('')
-  const {tasks,save}=useContextTasks()
+  const {tasks,save,loading:taskLoading,error:taskLoadError}=useContextTasks()
   const {user}=useAuth()
   const navigate=useNavigate()
   const [invitation,setInvitation]=useState(false)
@@ -30,12 +30,12 @@ export default function GlobalTimingEvidence({selection,onClose}) {
   })
   const result=query.data,error=query.error
   const close=()=>{if(timer.current)return;setClosing(true);timer.current=setTimeout(onClose,window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:220)}
-  const add=()=>{try{save({id,scope,title:`${selection.label} ${scope.kind==='month'?'작성 시기':'환경 언급'} 검토`,categoryName:selection.categoryName||'전체 운영 항목',total:result?.total || selection.total,negative:selection.negative,capturedAt:new Date().toISOString()});setNotice('공통 기획 검토 과제로 담았어요. 내 축제 작업실에서도 확인할 수 있습니다.')}catch{setNotice('브라우저 저장소를 사용할 수 없어 저장하지 못했습니다.')}}
+  const add=async()=>{try{await save({id,scope,title:`${selection.label} ${scope.kind==='month'?'작성 시기':'환경 언급'} 검토`,categoryName:selection.categoryName||'전체 운영 항목',total:result?.total || selection.total,negative:selection.negative,capturedAt:new Date().toISOString()});setNotice('공통 기획 검토 과제로 담았어요. 내 축제 작업실에서도 확인할 수 있습니다.')}catch{setNotice('서버에 저장하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.')}}
   return <><dialog ref={ref} className={`scr02-modal scr02-sheet${closing?' is-closing':''}`} aria-label="전체 축제 시기·환경 후기" onCancel={e=>{e.preventDefault();close()}} onClose={onClose}>
     <header><h2>{selection.label} · 전체 축제 근거</h2><button aria-label="닫기" onClick={close}>×</button></header>
     <p className="timing-footnote">전체 실제 축제 · {selection.categoryName||'전체 운영 항목'} · {scope.year?`${scope.year}년 작성`:'전체 작성 연도'}</p>
-    <button className="timing-save-task" onClick={add} disabled={!result||saved||query.pending||!!error}>{saved?'✓ 담은 공통 기획 과제':'＋ 공통 기획 과제로 담기'}</button>
-    <p role="status">{notice}</p>
+    <button className="timing-save-task" onClick={add} disabled={!result||saved||query.pending||!!error||taskLoading||!!taskLoadError}>{saved?'✓ 담은 공통 기획 과제':'＋ 공통 기획 과제로 담기'}</button>
+    <p role="status">{notice || taskLoadError}</p>
     {error && !result?<p role="alert">{error}<button onClick={()=>query.reload()}>다시 시도</button></p>:!result?<p role="status">관련 후기를 불러오는 중입니다.</p>:<DataRefreshFrame pending={query.pending} error={error} onRetry={query.reload}>
       <ReviewPageStatus total={result.total} page={Math.floor((result.offset || 0) / 10) + 1} shown={result.data.length} limited={result.review_limited || !user || isFreePlan(user)} />
       {((!user&&result.guest_limited)||(isFreePlan(user)&&result.total>10))&&<div className="review-access-inline"><button type="button" onClick={()=>setInvitation(true)}>{user?'이용 범위 알아보기 →':'후기 더보기 →'}</button></div>}

@@ -59,3 +59,7 @@
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+.fv-member-loading{min-height:420px;display:grid;place-items:center;color:#81788c}
+
+html{scrollbar-gutter:stable}

@@ -23,13 +23,13 @@ export default {
       "featureLabel": "주요 내용",
       "features": [
         {
-          "feature": "공개 축제 분석 화면 탐색"
+          "feature": "회원 전용 축제 분석 화면 탐색"
         },
         {
           "feature": "운영 항목별 방문객 반응 확인"
         },
         {
-          "feature": "비로그인 후기 근거 최대 10건 열람"
+          "feature": "가입 후 후기 근거 최대 10건 열람"
         }
       ]
     },

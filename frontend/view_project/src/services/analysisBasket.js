@@ -1,35 +1,10 @@
-import { useSyncExternalStore } from 'react'
-
+import { useAccountTasks } from './accountTasks'
 export const BASKET_EVENT = 'festaview:issues-changed'
-const PREFIX = 'festaview-issues-'
-
-function snapshot() {
-  try {
-    const result = {}
-    Object.keys(localStorage).filter(key => key.startsWith(PREFIX)).sort().forEach(key => {
-      try {
-        const value = JSON.parse(localStorage.getItem(key))
-        if (Array.isArray(value)) result[key.slice(PREFIX.length)] = [...new Set(value.filter(item => typeof item === 'string'))]
-      } catch { /* Ignore one damaged entry without hiding the other festivals. */ }
-    })
-    return JSON.stringify(result)
-  } catch { return '{}' }
-}
-
-function subscribe(notify) {
-  const onStorage = event => { if (!event.key || event.key.startsWith(PREFIX)) notify() }
-  window.addEventListener('storage', onStorage)
-  window.addEventListener(BASKET_EVENT, notify)
-  window.addEventListener('focus', notify)
-  return () => {
-    window.removeEventListener('storage', onStorage)
-    window.removeEventListener(BASKET_EVENT, notify)
-    window.removeEventListener('focus', notify)
-  }
-}
-
 export function useAnalysisBasketSnapshot() {
-  return useSyncExternalStore(subscribe, snapshot, () => '{}')
+  const { tasks } = useAccountTasks()
+  const result = {}
+  for (const task of tasks) if (task.kind === 'analysis') (result[task.scope] ||= []).push(task.key)
+  return JSON.stringify(result)
 }
 
 export function connectProjectTasks(previous, ids) {

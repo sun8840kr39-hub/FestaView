@@ -9,8 +9,9 @@ function LineIcon({kind}) {
 }
 export default function WorkspaceInvitation({onClose,onAuthenticate,variant="workspace",taskLabel="",error="",onViewPlans}) {
   const ref=useRef(null),timer=useRef(null),[closing,setClosing]=useState(false)
-  const isUpgrade=variant==='upgrade'
-  const isReview=variant==='reviews'||isUpgrade
+  const isWorkspaceUpgrade=variant==='workspace-upgrade'
+  const isUpgrade=variant==='upgrade'||isWorkspaceUpgrade
+  const isReview=variant==='reviews'||variant==='upgrade'
   const isTask=variant==='task'
   const labels=['후기 근거','개선 과제','기획 초안']
   useEffect(()=>{
@@ -59,11 +60,11 @@ export default function WorkspaceInvitation({onClose,onAuthenticate,variant="wor
         </div>}
       </div>
       <div className="invite-copy">
-        <span className="invite-kicker">{isUpgrade?'무료 플랜 이용 안내':isReview?'방문 후기 근거':isTask?'개선 과제 담기':'내 축제 작업실'}</span>
-        <h2 id="workspace-invite-title">{isUpgrade?<>확인한 근거를<br/>더 깊은 기획으로<br/>이어가세요.</>:isTask?<>개선 과제를 담았어요.<br/>이제 기획으로 이어가세요.</>:isReview?<>수치 뒤에 있는<br/>방문객의 이야기를<br/>확인하세요.</>:<>확인한 근거를 우리 프로젝트로<br/>이어가세요.</>}</h2>
-        <p id="workspace-invite-description">{isUpgrade?'한 행사를 준비하나요, 여러 행사를 운영하나요? 우리 팀의 업무에 맞는 이용 방식과 제공 범위를 확인해 보세요.':isTask?'담은 과제는 로그인하지 않아도 이 브라우저에 보관돼요. 회원가입 후 작업실에서 프로젝트에 연결해 활용해 보세요.':isReview?'비로그인 미리보기는 10문장까지 제공돼요. 회원가입·로그인 후 보던 후기와 긍정·부정 표현을 이어서 확인하세요.':'회원가입 후 프로젝트를 만들고, 담아둔 개선 과제와 공식 자료를 모아 기획 보완을 시작하세요.'}</p>
+        <span className="invite-kicker">{isWorkspaceUpgrade?'내 축제 작업실':isUpgrade?'무료 플랜 이용 안내':isReview?'방문 후기 근거':isTask?'개선 과제 담기':'내 축제 작업실'}</span>
+        <h2 id="workspace-invite-title">{isWorkspaceUpgrade?<>확인한 근거를 우리 프로젝트로<br/>이어가세요.</>:isUpgrade?<>확인한 근거를<br/>더 깊은 기획으로<br/>이어가세요.</>:isTask?<>개선 과제를 담았어요.<br/>이제 기획으로 이어가세요.</>:isReview?<>수치 뒤에 있는<br/>방문객의 이야기를<br/>확인하세요.</>:<>확인한 근거를 우리 프로젝트로<br/>이어가세요.</>}</h2>
+        <p id="workspace-invite-description">{isWorkspaceUpgrade?'후기에서 찾은 개선 과제와 공식 자료를 모아 우리 프로젝트의 기획 보완을 시작하세요. 자료 등록·문서 대조·초안 작성은 프로젝트 이용 플랜부터 제공돼요.':isUpgrade?'한 행사를 준비하나요, 여러 행사를 운영하나요? 우리 팀의 업무에 맞는 이용 방식과 제공 범위를 확인해 보세요.':isTask?'로그인 후 과제를 계정에 저장하고, 작업실에서 프로젝트에 연결해 활용해 보세요.':isReview?'회원가입·로그인 후 선택한 항목의 후기 근거와 긍정·부정 표현을 확인하세요. 무료 플랜에서도 조건별 최대 10문장을 살펴볼 수 있어요.':'회원가입 후 프로젝트를 만들고, 담아둔 개선 과제와 공식 자료를 모아 기획 보완을 시작하세요.'}</p>
         {isUpgrade && <div className="invite-plan-options"><div><strong>프로젝트 이용</strong><span>한 건의 축제·입찰 사업 준비</span></div><div><strong>정기 구독</strong><span>여러 축제 사업을 지속적으로 수행</span></div><small>세부 요금과 제공 범위는 별도 안내·협의합니다.</small></div>}
-        {isTask && <div className="invite-selected-task"><span>선택한 개선 과제</span><strong>{taskLabel}</strong><small>과제를 담았어요. 로그인하지 않아도 이 브라우저에 보관돼요.</small></div>}
+        {isTask && <div className="invite-selected-task"><span>선택한 개선 과제</span><strong>{taskLabel}</strong><small>담은 과제는 로그인한 계정에서 관리할 수 있어요.</small></div>}
         {error && <p role="alert" className="invite-task-error">{error}</p>}
         <button className="invite-signup" type="button" autoFocus onClick={()=>isUpgrade?onViewPlans?.():onAuthenticate('signup')}>{isUpgrade?'이용 플랜 알아보기':isTask?'무료 회원가입하고 작업실로':'무료 회원가입하고 시작하기'}<span aria-hidden="true">→</span></button>
         <>{!isUpgrade && <p className="invite-login">이미 계정이 있나요? <button type="button" onClick={()=>onAuthenticate('login')}>로그인</button></p>}</>

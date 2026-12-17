@@ -453,16 +453,10 @@ class AuthScopeRestoreTests(unittest.TestCase):
         own = self.client.get("/api/projects", headers=self.headers_a).get_json()["data"]
         self.assertEqual([(r["project_id"], r["my_role"]) for r in own], [("PRJ_A", "admin")])
 
-    def test_guest_review_limit_gate(self):
-        # Guest is capped at 10 rows and offset 0
+    def test_member_only_review_access(self):
         guest_res = self.client.get("/api/festivals/FEST_A/reviews?limit=25&offset=5")
-        self.assertEqual(guest_res.status_code, 200)
-        g = guest_res.get_json()
-        self.assertFalse(g["authenticated"])
-        self.assertTrue(g["guest_limited"])
-        self.assertEqual(g["limit"], 10)
-        self.assertEqual(g["offset"], 0)
-        self.assertEqual(len(g["data"]), 10)
+        self.assertEqual(guest_res.status_code, 401)
+        self.assertFalse(guest_res.get_json()["ok"])
 
         # Enterprise user gets full limit=25
         auth_res = self.client.get("/api/festivals/FEST_A/reviews?limit=25", headers=self.headers_a)
@@ -472,6 +466,30 @@ class AuthScopeRestoreTests(unittest.TestCase):
         self.assertFalse(a["guest_limited"])
         self.assertEqual(len(a["data"]), 25)
         self.assertFalse(a["review_limited"])
+
+    def test_public_home_summary_excludes_evidence(self):
+        payload = {"ok": True, "festival": {}, "overall": {"total": 40},
+                   "categories": [], "issues": [{"content": "private review"}], "sources": []}
+        with patch.object(backend, "festival_summary", return_value=backend.app.json.response(payload)):
+            response = self.client.get("/api/home/festivals/FEST_A/summary")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(set(response.get_json()), {"ok", "festival", "overall", "categories"})
+        with patch.object(backend, "list_festivals", return_value=backend.app.json.response({"ok": True, "data": []})):
+            self.assertEqual(self.client.get("/api/home/festivals").status_code, 200)
+
+    def test_service_data_requires_membership(self):
+        paths = ["/api/festivals", "/api/festivals/FEST_A/summary", "/api/reviews",
+                 "/api/festivals/FEST_A/reviews", "/api/festivals/FEST_A/terms",
+                 "/api/festivals/FEST_A/terms/reviews?term=좋아", "/api/analytics/timing",
+                 "/api/analytics/timing/reviews?kind=month&value=5", "/api/analytics/seasons",
+                 "/api/projects", "/api/projects/PRJ_A/compare"]
+        for path in paths:
+            for headers in ({}, {"Authorization": "Bearer invalid-token"}):
+                with self.subTest(path=path, authenticated=bool(headers)):
+                    response = self.client.get(path, headers=headers)
+                    self.assertEqual(response.status_code, 401)
+                    self.assertFalse(response.get_json()["ok"])
+        self.assertEqual(self.client.get("/api/auth/oauth/providers").status_code, 200)
 
     def test_free_review_limit_cannot_be_bypassed_with_offset(self):
         for path in ("/api/reviews", "/api/festivals/FEST_A/reviews"):

@@ -514,3 +514,17 @@ fetch(`${BASE}/api/auth/me`, { headers: { Authorization: `Bearer ${localStorage.
 - `PATCH .../actions/{action_id}`의 `review_status`는 이제 **`작성 중`(옛 값 `검토전`)만** 받습니다. `검토 요청`·`보완 요청`·`승인`(옛 값 `검토중`·`확정`)은 요청자·승인자·시각 기록과 관리자 승인 검사를 위해 `PATCH .../review-status`로만 바꿀 수 있고, 기존 PATCH로 보내면 `409`입니다. `작성 중`으로 되돌리면 `approved_by/at`은 비워집니다.
 - 초안 **재생성**(`POST .../actions/generate`에 `action_id` 포함) 직전 현재 초안을 `action_versions`에 자동 보관(`reason: regenerate_backup`)합니다.
 - 프로젝트 이름·단계 수정, 자료 등록, 과제 수정·삭제, 초안 생성·재생성은 `project_history`에 자동 기록됩니다.
+
+
+### Account saved tasks (SQL 21)
+- Apply `21_add_account_saved_tasks.sql` once per database (rerunnable).
+- All endpoints require `Authorization: Bearer <token>`; owner is taken only from that token.
+- `GET /api/saved-tasks`: `{ok:true,data:[{kind,scope,key,payload}]}`.
+- `PUT /api/saved-tasks`: idempotently save one task `{kind:"analysis",scope:festival_id,key:"주차|혼잡"}` or `{kind:"context",scope:"global",key:task.id,payload:task}`.
+- `DELETE /api/saved-tasks`: same identity as PUT; deletes only the current user's task.
+- `POST /api/saved-tasks/import`: `{source:browser_uuid,tasks:[...]}`. A transactional per-user/source receipt makes imports idempotent, including after later deletion. Only account-scoped legacy entries are eligible; shared/guest legacy entries are never adopted automatically.
+- Workroom edit state and unsaved draft text remain separate from this task basket.
+
+### Draft generation event conditions
+`POST /api/projects/<project_id>/actions/generate` accepts optional `event_conditions` with string fields: `eventName`, `targetAudience`, `venue`, `purpose`, `keyGoals`, `constraints`, `draftScope`, `proposalLevel`, `evidenceStyle`, `documentStatus`, `documentNote`. Budget, staffing, duration and capacity constraints can be stated in `constraints`. `draft_purpose` is an optional alias for `purpose`; conflicting values are rejected with 400. Invalid fields/types/lengths are rejected before generation or saving.
+The normalized conditions are passed to AI and fallback generation and stored in the action draft's condition snapshot. Response `inputs` contains `event_conditions`, `target_event_name`, and `reference_festival_name`. A missing condition is not invented. Reference festival observations must not be presented as events or achieved outcomes of the target festival. `generator: fallback_template` identifies the non-AI alternative.
