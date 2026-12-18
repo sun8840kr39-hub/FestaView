@@ -10,7 +10,9 @@ function planLabel(user) {
   return getPlanLabel(user)
 }
 function planBadge(user) {
-  return ({ FREE: 'Free', PROJECT: 'Pro', PRO: 'Pro', ENTERPRISE: 'Enterprise' })[String(user?.plan_type || '').toUpperCase()] || '플랜 확인 필요'
+  const plan = String(user?.plan_type || '').toUpperCase()
+  if (plan === 'PROJECT' || (plan === 'PRO' && String(user?.subscription_mode || '').toUpperCase() === 'SINGLE')) return 'Project'
+  return ({ FREE: 'Free', PRO: 'Pro', ENTERPRISE: 'Enterprise' })[plan] || '플랜 확인 필요'
 }
 export default function AccountMenu({ sidebar = false }) {
   const { user } = useAuth()
