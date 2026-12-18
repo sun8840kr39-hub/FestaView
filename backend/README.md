@@ -38,7 +38,7 @@
 | `gemini_draft.py` | Gemini API 서버 전용 연동 (Structured JSON · 500/502/503/504 3회 재시도 · 안전 로깅) |
 | `saved_tasks.py` / `project_drafts.py` | 계정별 저장 과제(`/api/saved-tasks`) 및 편집 초안 다중 기기 DB 동기화 모듈 |
 | `event_conditions.py` / `evidence_selection.py` | 행사 조건 검증 및 선택 근거 기반 AI 초안 프롬프트 범위 검증 모듈 |
-| `01~22 *.sql` | MySQL 8.0 총 19테이블(기본 10 + 협업 6 + 저장과제 2 + 편집초안 1, `20_rollback_*.sql` · `fix_local_sql20.py` 포함) |
+| `01~22 *.sql` | MySQL 8.0 총 19테이블·155컬럼(기본 10 + 협업 6 + 저장과제 2 + 편집초안 1, `20_rollback_*.sql` · `fix_local_sql20.py` 포함) |
 | `analysis/` | KNU 5단계 감성 사전(`v1.4` 132규칙) · 상주/담양 파이프라인 · 100문장 검증셋 · 리포트 |
 | `tests/` | 단위 테스트 10종 (`67개` 테스트 케이스) |
 | `API_SPEC.md` | 프론트엔드 연동용 REST API 명세서 (`v1.7`) |

@@ -23,7 +23,7 @@
 |---|---|
 | **Frontend** | `React + Vite` (`frontend/view_project`, SPA), `HTML5 / CSS3 / JavaScript` (`workspace.html`), `1440px` 반응형 디자인 시스템 |
 | **Backend** | `Python 3`, `Flask`, `flask-cors`, `PyMySQL`, `itsdangerous`, `pypdf`, 표준 `zipfile · xml.etree.ElementTree` (HWPX) |
-| **Database** | **`MySQL 8.0`** (소문자 **총 19개 정규화 테이블**: 기본 10 + Enterprise 협업 6 + 계정별 저장 과제 2 + 편집 초안 1, `utf8mb4` · InnoDB, 학원 공용 DB `01~22 SQL`) |
+| **Database** | **`MySQL 8.0`** (소문자 **총 19개 정규화 테이블 · 155컬럼**: 기본 10 + Enterprise 협업 6 + 계정별 저장 과제 2 + 편집 초안 1, `utf8mb4` · InnoDB, 학원 공용 DB `01~22 SQL`) |
 | **텍스트 마이닝 · 감성분석** | KNU 5단계(`+2 / +1 / 0 / -1 / -2`) 기반 **축제 도메인 감성 사전 `KNU-5pt-v1.4` (132개 규칙)**, 부분 문자열 오매칭 방지, 이중부정 반전, 팁·사전안내 중립예외(실제 불만 가드), **층화 100문장 검증셋** |
 | **AI / OAuth / 보안** | `Gemini API` (`gemini-3.5-flash-lite`, 5xx 3회 자동 재시도) · `Claude API` Structured Outputs + 템플릿 Fallback, Google·Kakao·Naver OAuth 2.0, PII 자동 마스킹 · 업로드 원본 즉시 삭제 · `.env` 분리 |
 
@@ -36,7 +36,7 @@
           │  HTTP/JSON REST API · Multipart FormData · Authorization: Bearer
           ▼
 [Python Flask API Server (app.py · oauth.py · analytics.py · collaboration.py · gemini_draft.py · saved_tasks.py · project_drafts.py)]
-          ├──▶ [MySQL 8.0 공용 DB]  (정규화 19테이블 · 01~22 SQL · 1,366건)
+          ├──▶ [MySQL 8.0 공용 DB]  (정규화 19테이블 · 155컬럼 · 01~22 SQL · 1,366건)
           ├──▶ [KNU 5단계 감성 엔진] (v1.4 132규칙 · JS UTF-16 형광펜 · 워드클라우드 · 4계절 분석)
           └──▶ [Gemini / Claude LLM + Fallback · Google/Kakao/Naver OAuth · 나라장터 공식문서]
 ```
@@ -83,7 +83,7 @@ FestaView/
 │   ├── evidence_selection.py         # 선택 근거 기반 AI 초안 프롬프트 범위 검증 모듈
 │   ├── API_SPEC.md                   # 프론트 연동용 전체 REST API 명세서 (v1.7)
 │   ├── README.md                     # 백엔드 상세 실행 · 테스트 가이드
-│   ├── 01_*.sql ~ 22_*.sql           # MySQL 8.0 총 19테이블 스키마 · 데이터 · 협업/과제/초안 마이그레이션 SQL
+│   ├── 01_*.sql ~ 22_*.sql           # MySQL 8.0 총 19테이블·155컬럼 스키마 · 데이터 · 협업/과제/초안 마이그레이션 SQL
 │   ├── setup_db.py / run_hwpx_demo.py / fix_local_sql20.py / check_gemini.py
 │   ├── 1_패키지설치_및_DB구축.bat / 2_서버실행.bat / 3_HWPX_업로드_시연.bat
 │   ├── analysis/                     # KNU 감성 사전(v1.4 132규칙) · 상주/담양 파이프라인 · 100문장 검증셋 · 리포트

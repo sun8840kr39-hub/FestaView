@@ -21,7 +21,7 @@
 - **실제 Gemini AI 연동 · 계정별 과제/편집 초안 다중 기기 DB 동기화 (v1.7 적용 완료)**:
   - `gemini_draft.py` (`LLM_PROVIDER=gemini`, `gemini-3.5-flash-lite`): 행사 조건(`event_conditions`) 반영 Structured JSON 생성, `500/502/503/504` 일시 오류 최대 3회 자동 재시도 및 API 키·응답 원문 비노출 안전 로깅 적용
   - `saved_tasks.py` (`21번 SQL`, `/api/saved-tasks`) & `project_drafts.py` (`22번 SQL`): 계정별 분석/시기 과제 및 프로젝트 편집 초안의 다중 기기 DB 동기화
-- 업데이트: `2026-12-18` (`01~22 SQL` 총 19테이블 · 8개 축제 `1,366`건 · 단위 테스트 `67/67` 통과)
+- 업데이트: `2026-12-18` (`01~22 SQL` 총 19테이블·155컬럼 · 8개 축제 `1,366`건 · 단위 테스트 `67/67` 통과)
 
 ## 엔드포인트 한눈에 보기
 | No | Method | URL | 권한 | 화면 | 설명 |
