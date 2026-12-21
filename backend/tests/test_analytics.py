@@ -135,6 +135,13 @@ class AnalyticsTests(unittest.TestCase):
             "오래된 거목과 오래 두고 먹을 수 있는 건시 선물세트입니다.",
             "그 구조의 독창성에 감탄하지 않을 수 없었습니다.",
             "오후 2시 이후 혼잡 예상됩니다.",
+            # v1.4.1: '사다' 활용과 '품절 없는'
+            "공물이 상주에 매겨져 곶감을 사고파는 폐단이 컸다.",
+            "처음 맛보고 한 번 사고, 다시 와서 사고, 또 사고…",
+            "곶감사고 ~ 간식 먹자! 소시지 사고용 지갑도 챙겼어요.",
+            "워낙 큰규모행사고 볼거리가 넘쳤어요.",
+            "올해도 큰 사고 없이 잘 마쳤습니다.",
+            "'품절 없는 축제'를 내세웠고 품절 걱정 없이 샀어요.",
         ]
         for text in clean_cases:
             with self.subTest(text=text):
@@ -146,6 +153,11 @@ class AnalyticsTests(unittest.TestCase):
         real_neg = an.analyze_sentence("음식이 별로였고 도로 정체 때문에 접촉사고 위험이 컸어요.")
         neg_terms = {h["term"] for h in real_neg["highlights"] if h["polarity"] == "부정"}
         self.assertTrue({"별로", "정체", "사고", "위험"}.issubset(neg_terms))
+
+        for text, term in (("접촉 사고가 날 뻔해 아찔했습니다.", "사고"), ("교통사고 때문에 늦었어요.", "사고"),
+                           ("인기 곶감은 오전 중 품절 가능성 있어요.", "품절"), ("재료가 일찍 품절돼서 못 먹었어요.", "품절")):
+            with self.subTest(text=text):
+                self.assertIn(term, [h["term"] for h in an.analyze_sentence(text)["highlights"] if h["polarity"] == "부정"])
 
         real_wait = an.analyze_sentence("30분 넘게 오래 기다렸고 앉을 자리가 없어요.")
         wait_terms = {h["term"] for h in real_wait["highlights"] if h["polarity"] == "부정"}

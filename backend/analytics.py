@@ -15,7 +15,7 @@ from collections import defaultdict
 
 from flask import Blueprint, jsonify, request
 
-LEXICON_VERSION = "KNU-5pt-v1.4"
+LEXICON_VERSION = "KNU-5pt-v1.4.1"
 SENTIMENTS = ("긍정", "부정")
 
 # 축제별 대표 개최 기간 (월-일 기준, 연도별 반복 개최 축제 대조용)
@@ -192,7 +192,12 @@ _FREE_NO_PREFIX_RE = re.compile(
     r"(입장료|주차비|체험비|참가비|이용료|요금|비용|걱정|부담|문제|불편|부족함|후회|손색|무리|지장|아쉬움)"
     r"(가|이|도|은|는|을|를|\s){0,3}$"
 )
-_BUY_SAGO_PREFIX_RE = re.compile(r"(도|를|을|거|것|많이|잔뜩|하나|둘)\s+$")
+# '사고'는 '사다'의 활용('곶감사고', '사고파는', '한 번 사고,')과 겹치므로 사고 맥락이 확인될 때만 부정으로 본다.
+_ACCIDENT_PREFIX_RE = re.compile(r"(접촉|안전|교통|추돌|충돌|낙상|인명|대형|차량|자동차|큰|작은)\s*$")
+_ACCIDENT_SUFFIX_RE = re.compile(r"\s*(가|나|날|난|났|위험|예방|방지|발생|다발|우려|소식|처리|접수|현장|때문|[를을]\s*당|로\s*인)")
+_NO_ACCIDENT_SUFFIX_RE = re.compile(r"\s*(없|0건|제로)")
+# '품절 없는 축제', '품절 걱정 없이'는 부정이 아니다. ('품절 가능성'은 운영 위험 예보로 부정 유지)
+_NO_SOLDOUT_SUFFIX_RE = re.compile(r"\s*(없|걱정\s*없|제로|0건)")
 _PRAISE_CANNOT_PREFIX_RE = re.compile(r"(말|상상|표현|형언|비교|감탄|설명|이루\s*다\s*말)$")
 _DEGREE_SUFFIX_RE = re.compile(r"(을|었을)\s*(정도|만큼)")
 
@@ -216,8 +221,13 @@ def _is_false_positive(term: str, text: str, start: int, end: int) -> bool:
         if suffix.startswith(("성", "불명")) or (prefix.endswith("행") and suffix.startswith("계")):
             return True
     elif term == "사고":
-        # '곶감도 사고', '간식을 사고', '사고싶다' 차단
-        if suffix.startswith("싶") or _BUY_SAGO_PREFIX_RE.search(prefix):
+        # '큰 사고 없이'는 부정 아님. '접촉사고', '사고가 날 뻔', '사고 위험'처럼 사고 맥락일 때만 부정.
+        if _NO_ACCIDENT_SUFFIX_RE.match(suffix):
+            return True
+        if not (_ACCIDENT_PREFIX_RE.search(prefix) or _ACCIDENT_SUFFIX_RE.match(suffix)):
+            return True
+    elif term == "품절":
+        if _NO_SOLDOUT_SUFFIX_RE.match(suffix):
             return True
     elif term in ("할수가 없었", "할 수가 없었", "할 수 없었", "할수 없었"):
         # '말할 수 없었던 감동', '상상할 수 없었던 규모' 같은 칭찬 관용구 차단
