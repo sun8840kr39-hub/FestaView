@@ -386,6 +386,20 @@ def extract_highlights(text: str):
     return analyze_sentence(text)["highlights"]
 
 
+def enrich_review_rows(rows):
+    """Return UI highlights with each review, without changing its stored DB label or score."""
+    enriched = []
+    for row in rows:
+        analysis = analyze_sentence(row.get("content") or "")
+        enriched.append({
+            **row,
+            "highlights": analysis["highlights"],
+            "analysis_score": analysis["sentiment_score"],
+            "highlight_analysis_version": LEXICON_VERSION,
+        })
+    return enriched
+
+
 def register_analytics(app, get_cursor, optional_auth_user_id, guest_review_limit=10, review_access_limited=None):
     """app.py에 워드클라우드 집계 및 형광펜 분석 Blueprint를 등록한다."""
     bp = Blueprint("analytics", __name__)

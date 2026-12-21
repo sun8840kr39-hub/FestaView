@@ -491,6 +491,26 @@ class AuthScopeRestoreTests(unittest.TestCase):
                     self.assertFalse(response.get_json()["ok"])
         self.assertEqual(self.client.get("/api/auth/oauth/providers").status_code, 200)
 
+    def test_review_list_includes_highlights_without_separate_post(self):
+        # Real UTF-16 offsets, both colors and preserved stored labels/scores.
+        text = "🍜 맛있었지만 주차 혼잡 때문에 불편했어요."
+        DB.reviews[0]["content"] = text
+        DB.reviews[0]["sentiment"] = "긍정"  # deliberately different from the live score
+        DB.reviews[0]["sentiment_score"] = 1
+        for path in ("/api/reviews", "/api/festivals/FEST_A/reviews"):
+            with self.subTest(path=path):
+                response = self.client.get(path + "?limit=100", headers=self.headers_a)
+                self.assertEqual(response.status_code, 200)
+                row = next(r for r in response.get_json()["data"] if r["review_id"] == "REV_01")
+                self.assertEqual(row["sentiment"], "긍정")
+                self.assertEqual(row["sentiment_score"], 1)
+                self.assertLess(row["analysis_score"], 0)
+                self.assertTrue(row["highlight_analysis_version"])
+                self.assertEqual({h["polarity"] for h in row["highlights"]}, {"긍정", "부정"})
+                for h in row["highlights"]:
+                    self.assertEqual(text.encode("utf-16-le")[h["start"]*2:h["end"]*2].decode("utf-16-le"), h["text"])
+        self.assertNotIn("highlights", DB.reviews[0])
+
     def test_free_review_limit_cannot_be_bypassed_with_offset(self):
         for path in ("/api/reviews", "/api/festivals/FEST_A/reviews"):
             with self.subTest(path=path):

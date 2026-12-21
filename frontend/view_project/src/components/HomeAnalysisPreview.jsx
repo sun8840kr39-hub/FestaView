@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router'
 import useRetainedQuery from '../services/useRetainedQuery'
 import DataRefreshFrame from '../components/DataRefreshFrame'
 import HomeEvidencePanel from './HomeEvidencePanel'
+import ReviewHighlight from './ReviewHighlight'
 import AppLink from '../utils/AppLink'
 import { useEffect, useId, useState } from 'react'
 import defaults from '../data/homePreviewData'
@@ -91,7 +92,7 @@ export default function HomeAnalysisPreview({ data = defaults }) {
           <p className="operation-count">부정 {number(item.negative)}문장 · 전체 {number(item.total)}문장</p>
           <button className="operation-link" type="button" disabled={loading || !!error} onClick={()=>user ? setEvidenceCategory(item) : setInvitationCategory(item)}><span>후기 근거 보기</span><Icon name="chevron" size="xs" /></button>
         </article>)}</div>
-        <div className="evidence-peek"><Icon name="quote" /><div className="evidence-peek-copy"><p className="evidence-peek-label">{user && review ? `${review.source} · ${review.tag_name || '태그 미분류'}` : '후기 근거 미리보기'}</p><p className="evidence-peek-text">{!user ? '후기 근거는 회원가입·로그인 후 확인할 수 있어요.' : review?.content || '표시할 부정 후기 미리보기가 없습니다.'}</p></div></div>
+        <div className="evidence-peek"><Icon name="quote" /><div className="evidence-peek-copy"><p className="evidence-peek-label">{user && review ? `${review.source} · ${review.tag_name || '태그 미분류'}` : '후기 근거 미리보기'}</p><p className="evidence-peek-text">{!user ? '후기 근거는 회원가입·로그인 후 확인할 수 있어요.' : review?.content ? <ReviewHighlight text={review.content} highlights={review.highlights} /> : '표시할 부정 후기 미리보기가 없습니다.'}</p></div></div>
         <div className="preview-footer"><p className="analysis-caution"><Icon name="info" size="xs" /><span>{data.cautionLine1}<br />{data.cautionLine2}</span></p><AppLink className="button button-primary" href={`?screen=SCR_02&festival_id=${encodeURIComponent(displayFestival?.festival_id || festival_id)}`}>상세 분석 보기<Icon name="arrow" size="sm" /></AppLink></div>
       </>}
       </DataRefreshFrame>

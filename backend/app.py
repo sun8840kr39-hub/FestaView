@@ -258,7 +258,7 @@ def list_reviews():
         "total": total,
         "limit": limit,
         "offset": offset,
-        "data": rows,
+        "data": enrich_review_rows(rows),
     })
 
 
@@ -477,7 +477,7 @@ def festival_reviews(festival_id):
         "filters": {"category_id": category_id, "sentiment": sentiment, "source": source},
         "available_sources": sources,
         "total": total, "limit": limit, "offset": offset,
-        "data": rows,
+        "data": enrich_review_rows(rows),
     })
 
 
@@ -1218,7 +1218,7 @@ def project_compare(project_id, auth_user_id):
                 "review_stats": {"total": total, "positive": pos, "negative": neg,
                                  "positive_pct": _pct(pos, total), "negative_pct": _pct(neg, total)},
                 "top_negative_tags": neg_tags.get(cid, [])[:3],
-                "reviews": reviews,
+                "reviews": enrich_review_rows(reviews),
                 "has_gap": total > 0 and neg > pos and not any(d["category_id"] == cid for d in docs),
             })
 
@@ -1802,7 +1802,7 @@ def generate_action(project_id, auth_user_id):
 from oauth import register_oauth
 register_oauth(app, get_cursor, _next_id, _public_user, _issue_token, TOKEN_MAX_AGE)
 
-from analytics import register_analytics
+from analytics import register_analytics, enrich_review_rows
 register_analytics(app, get_cursor, _optional_auth_user_id, GUEST_REVIEW_LIMIT, _review_access_limited)
 
 from timing_global import register_global_timing
