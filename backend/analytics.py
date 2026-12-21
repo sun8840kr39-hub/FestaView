@@ -15,7 +15,7 @@ from collections import defaultdict
 
 from flask import Blueprint, jsonify, request
 
-LEXICON_VERSION = "KNU-5pt-v1.4.1"
+LEXICON_VERSION = "KNU-5pt-v1.4.2"
 SENTIMENTS = ("긍정", "부정")
 
 # 축제별 대표 개최 기간 (월-일 기준, 연도별 반복 개최 축제 대조용)
@@ -202,6 +202,48 @@ _PRAISE_CANNOT_PREFIX_RE = re.compile(r"(말|상상|표현|형언|비교|감탄|
 _DEGREE_SUFFIX_RE = re.compile(r"(을|었을)\s*(정도|만큼)")
 
 
+# v1.4.2 일반 문맥 예외 (축제와 무관하게 생기는 오분류)
+_ABSENT_SUFFIX_RE = re.compile(r"(가|는|도|이|요금|걱정)?\s*(전혀|하나도|하나가|하나|조차)?\s*(없|안\s*나)")
+_WASTE_GUIDE_SUFFIX_RE = re.compile(r"\s*(는|를)?\s*(지정된|배출을\s*줄|줄이|분리|되가져)")
+_PRAISE_DEGREE_SUFFIX_RE = re.compile(r"(울|운|을)?\s*(정도|만큼)")
+_PRAISE_SHORT_PREFIX_RE = re.compile(r"(기엔|기에는|로는|으로는)\s*$")
+_LESS_PREFIX_RE = re.compile(r"덜\s*$")
+_BUSY_LIFE_SUFFIX_RE = re.compile(r"한\s*(일상|도심|일정|도시)")
+_BODY_PREFIX_RE = re.compile(r"(다리|몸|거동|걸음)\s*(가|이)?\s*$")
+_CANT_SKIP_PREFIX_RE = re.compile(r"(빼놓기|놓치기|고르기)\s*$")
+_TITLE_SUFFIX_RE = re.compile(r"\s*(가이드|공략|정리)")
+_TEMPERATURE_SUFFIX_RE = re.compile(r"(\s*-?\d+\s*(°|도|℃)|\s*기온)")
+
+
+def _is_context_false_positive(term: str, prefix: str, suffix: str) -> bool:
+    """'바가지 없는', '아쉬울 정도로', '완벽 가이드'처럼 문맥상 평가가 아닌 매칭을 거른다."""
+    if term in ("바가지", "쓰레기") and _ABSENT_SUFFIX_RE.match(suffix):
+        return True  # 바가지요금 없었고, 쓰레기 하나 없이
+    if term == "쓰레기" and _WASTE_GUIDE_SUFFIX_RE.match(suffix):
+        return True  # 쓰레기는 지정된 곳에, 쓰레기 배출을 줄이고
+    if term == "막히" and re.search(r"기가\s*$", prefix):
+        return True  # 기가막히게
+    if term in ("아쉬", "아쉽", "아까운", "부족") and (
+        _PRAISE_DEGREE_SUFFIX_RE.match(suffix) or _PRAISE_SHORT_PREFIX_RE.search(prefix)
+    ):
+        return True  # 떠나기 아쉬울 정도로, 하루로는 부족한, 보고 오기엔 아까운
+    if term in ("아쉬", "아쉽", "힘들") and _LESS_PREFIX_RE.search(prefix):
+        return True  # 덜 아쉬운, 덜 힘들게
+    if term == "복잡" and _BUSY_LIFE_SUFFIX_RE.match(suffix):
+        return True  # 복잡한 일상·도심을 벗어나
+    if term == "불편" and _BODY_PREFIX_RE.search(prefix):
+        return True  # 다리 불편한 부모님
+    if term == "어렵" and _CANT_SKIP_PREFIX_RE.search(prefix):
+        return True  # 먹거리도 빼놓기 어렵다
+    if term == "완벽" and _TITLE_SUFFIX_RE.match(suffix):
+        return True  # 완벽 가이드, 완벽 공략
+    if term == "최고" and _TEMPERATURE_SUFFIX_RE.match(suffix):
+        return True  # 날씨의 최고 20°, 최고기온 ('최고급 명품'은 칭찬이므로 유지)
+    if term == "행복" and re.match(r"\s*놀이", suffix):
+        return True  # '행복 놀이공간' 같은 시설 이름
+    return False
+
+
 def _to_utf16_offset(text: str, py_index: int) -> int:
     """Python str 인덱스를 JavaScript UTF-16 code unit 인덱스로 변환한다."""
     return len(text[:py_index].encode("utf-16-le")) // 2
@@ -212,6 +254,8 @@ def _is_false_positive(term: str, text: str, start: int, end: int) -> bool:
     prefix = text[:start]
     suffix = text[end:]
 
+    if _is_context_false_positive(term, prefix, suffix):
+        return True
     if term == "별로":
         # '시간대별로', '지역별로', '종류별로' 등 앞 음절에 붙은 조사/접미사 차단
         if start > 0 and "가" <= text[start - 1] <= "힣":

@@ -1,4 +1,4 @@
-// Snapshot of backend/analytics.py KNU-5pt-v1.4.1 (SENTIMENT_LEXICON, DOUBLE_NEG_RULES, FALSE_NEG_GUIDES); presentation only.
+// Snapshot of backend/analytics.py KNU-5pt-v1.4.2 (SENTIMENT_LEXICON, DOUBLE_NEG_RULES, FALSE_NEG_GUIDES); presentation only.
 // Regenerate from backend/analytics.py whenever the lexicon changes (same order as analysis/festival_sentiment_lexicon.csv).
 export default [
   {

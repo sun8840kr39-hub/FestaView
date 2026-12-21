@@ -142,6 +142,15 @@ class AnalyticsTests(unittest.TestCase):
             "워낙 큰규모행사고 볼거리가 넘쳤어요.",
             "올해도 큰 사고 없이 잘 마쳤습니다.",
             "'품절 없는 축제'를 내세웠고 품절 걱정 없이 샀어요.",
+            # v1.4.2: 일반 문맥 예외
+            "바가지요금 없었고 바가지 전혀 없는 담양!",
+            "쓰레기 하나 없이 질서가 잘 지켜져요. 쓰레기는 지정된 곳에!",
+            "밤에도 떠나기 아쉬울 정도로 볼거리가 가득하고 하루로는 부족한 축제예요.",
+            "공연만 보고 가기엔 아쉬운 행사, 낮에만 보고 오기엔 아까운 프로그램.",
+            "가족이 덜 힘들게 도는 동선, 덜 아쉬운 순서를 정리했어요.",
+            "복잡한 일상과 복잡한 도심을 벗어나 쉬어 가세요.",
+            "다리 불편한 부모님 모시고 갈 때 참고하세요.",
+            "먹거리도 빼놓기 어렵다. 음향을 기가막히게 잡아 주셨어요.",
         ]
         for text in clean_cases:
             with self.subTest(text=text):
@@ -158,6 +167,15 @@ class AnalyticsTests(unittest.TestCase):
                            ("인기 곶감은 오전 중 품절 가능성 있어요.", "품절"), ("재료가 일찍 품절돼서 못 먹었어요.", "품절")):
             with self.subTest(text=text):
                 self.assertIn(term, [h["term"] for h in an.analyze_sentence(text)["highlights"] if h["polarity"] == "부정"])
+
+        # v1.4.2: 블로그 제목·시설 이름·기온은 칭찬이 아님, 실제 칭찬은 유지
+        for text in ("주차 완벽 가이드와 완벽 정리", "에어바운스 행복 놀이공간 운영", "날씨 최저 6° / 최고 20°"):
+            with self.subTest(text=text):
+                self.assertEqual(an.analyze_sentence(text)["highlights"], [])
+        for text, term in (("임금님께 진상되던 최고급 명품입니다.", "최고"), ("마무리까지 완벽했어요.", "완벽"),
+                           ("가족들과 행복한 시간 보냈어요.", "행복"), ("주차 공간이 부족해서 힘들었어요.", "부족")):
+            with self.subTest(text=text):
+                self.assertIn(term, [h["term"] for h in an.analyze_sentence(text)["highlights"]])
 
         real_wait = an.analyze_sentence("30분 넘게 오래 기다렸고 앉을 자리가 없어요.")
         wait_terms = {h["term"] for h in real_wait["highlights"] if h["polarity"] == "부정"}
