@@ -1,4 +1,5 @@
 import { getAuthToken } from './auth'
+import { enrichReviewHighlights } from './reviewHighlights'
 
 
 export async function workspaceApi(path, { method = 'GET', body, form, signal, timeout = 15000 } = {}) {
@@ -51,9 +52,10 @@ export async function loadWorkspaceComparison(project, signal) {
   }
   const expected = isLimited ? Math.min(first.limit, first.total) : first.total
   if (new Set(reviews.map(row => row.review_id)).size !== expected) throw new Error('조회 중 후기 자료가 변경됐습니다. 다시 불러와 주세요.')
+  const highlightedReviews = await enrichReviewHighlights(reviews, signal)
   // Keep complete issue counts independent from plan-limited review samples.
   data.categories = data.categories.map(category => {
-    const categoryReviews = reviews.filter(row => row.category_id === category.category_id)
+    const categoryReviews = highlightedReviews.filter(row => row.category_id === category.category_id)
     const tags = (summary.issues || []).filter(issue => issue.category_id === category.category_id).map(issue => ({
       tag_id: issue.tag_id || 'untagged', tag_name: issue.tag_name || '태그 미분류', count: issue.negative,
     }))
