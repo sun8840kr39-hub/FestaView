@@ -1,4 +1,4 @@
-# 얼렁뚝딱 FestaView API 명세서 (v1.7 · 2026-12-18)
+# 얼렁뚝딱 FestaView API 명세서 (v1.7 · 2026-12-22)
 
 - Base URL (로컬): `http://127.0.0.1:5000`
 - 응답 형식: JSON (UTF-8). 모든 응답에 `ok`(true/false)가 들어 있습니다.
@@ -14,14 +14,14 @@
   - 검토 상태(`review_status`)는 **`작성 중` · `검토 요청` · `보완 요청` · `승인`** 4단계이며, 상태 전환·승인은 `PATCH .../review-status` 전용 API로 처리합니다(기존 PATCH로 승인 우회 시 `409`). 재생성 직전 초안은 `action_versions`에 자동 보관됩니다.
 - **소셜 로그인 OAuth 2.0 & 분석 화면(형광펜·워드클라우드·개최시기·계절) API (v1.5 적용 완료)**:
   - 구글·카카오·네이버 소셜 로그인(`backend/oauth.py`): `GET /api/auth/oauth/providers`, `/<provider>/login`, `/<provider>/callback` (4종 로그인 풀스택 실검증 완료)
-  - 워드클라우드·형광펜(`backend/analytics.py`, `KNU-5pt-v1.4` 132개 규칙): `GET /api/festivals/{festival_id}/terms`, `GET /api/festivals/{festival_id}/terms/reviews`, `POST /api/analytics/highlights` (JS UTF-16 `start/end` 기준, 오매칭 차단)
+  - 워드클라우드·형광펜(`backend/analytics.py`, `KNU-5pt-v1.4.2` 132개 규칙): `GET /api/festivals/{festival_id}/terms`, `GET /api/festivals/{festival_id}/terms/reviews`, `POST /api/analytics/highlights` (JS UTF-16 `start/end` 기준, 오매칭 차단)
   - 개최일 대조·시기·계절 분석(`backend/analytics.py`): `GET /api/festivals/{festival_id}/timing` (개최 전/기간 중/종료 직후/비시즌/날짜 미상 대조 + 연·월 추이 + 주말·시간대·날씨 이슈), `GET /api/analytics/seasons` (봄·여름·가을·겨울 4계절 감성 비교)
 - **Enterprise 작업실 협업 Blueprint & Pro 단건/정기 구분 (v1.6 적용 완료)**:
   - 조직·팀원 초대/수락/제거, 프로젝트 참여 권한, 초안 검토·의견, 변경 이력·버전 복원 총 16개 엔드포인트(`backend/collaboration.py`) + 로그인/`/api/auth/me` 응답 `user.subscription_mode` (`SINGLE` | `RECURRING` | `null`)
 - **실제 Gemini AI 연동 · 계정별 과제/편집 초안 다중 기기 DB 동기화 (v1.7 적용 완료)**:
   - `gemini_draft.py` (`LLM_PROVIDER=gemini`, `gemini-3.5-flash-lite`): 행사 조건(`event_conditions`) 반영 Structured JSON 생성, `500/502/503/504` 일시 오류 최대 3회 자동 재시도 및 API 키·응답 원문 비노출 안전 로깅 적용
   - `saved_tasks.py` (`21번 SQL`, `/api/saved-tasks`) & `project_drafts.py` (`22번 SQL`): 계정별 분석/시기 과제 및 프로젝트 편집 초안의 다중 기기 DB 동기화
-- 업데이트: `2026-12-18` (`01~22 SQL` 총 19테이블·155컬럼 · 8개 축제 `1,366`건 · 단위 테스트 `67/67` 통과)
+- 업데이트: `2026-12-22` (`01~24 SQL` 총 19테이블·155컬럼 · 8개 축제 `1,315`건 · 실제 `955`건 · 단위 테스트 `72/72` 통과)
 
 ## 엔드포인트 한눈에 보기
 | No | Method | URL | 권한 | 화면 | 설명 |
@@ -109,7 +109,7 @@
     { "festival_id": "FST_REAL_01", "name": "상주곶감축제", "data_type": "실제",
       "category": "특산물", "region": "경북 상주시", "organizer": "상주시",
       "years_covered": "2024~2026", "analysis_period": "2024.12 ~ 2026.12",
-      "is_primary_demo": false, "valid_review_count": 178, "official_doc_count": 3 }
+      "is_primary_demo": false, "valid_review_count": 166, "official_doc_count": 3 }
   ]
 }
 ```
@@ -121,7 +121,7 @@
 {
   "ok": true,
   "festival": { "festival_id": "FST_REAL_01", "name": "상주곶감축제", "region": "경북 상주시" },
-  "overall": { "total": 178, "positive": 138, "negative": 40, "positive_pct": 77.5, "negative_pct": 22.5 },
+  "overall": { "total": 166, "positive": 138, "negative": 28, "positive_pct": 83.1, "negative_pct": 16.9 },
   "categories": [
     { "category_id": "CAT_PARKING", "category_name": "주차", "total": 13, "positive": 8, "negative": 5, "positive_pct": 61.5, "negative_pct": 38.5 },
     { "category_id": "CAT_WAIT", "category_name": "대기 줄", "total": 24, "positive": 17, "negative": 7, "positive_pct": 70.8, "negative_pct": 29.2 }
