@@ -15,7 +15,8 @@
 
 <img width="2172" height="724" alt="메인배너" src="https://github.com/user-attachments/assets/8fc5fb7f-9992-43bf-939d-f744cebf4ce9" />
 
-축제 공식 운영문서(과업지시서 · 공고문 · RFP)와 실제 방문객 다채널 후기(블로그 · 카페 · 네이버 지도 · 카카오맵)를 4대 운영항목(**주차 · 대기 줄 · 먹거리 · 부스**)으로 대조해 **Gap(계획 대비 현장 불만)**을 도출하고, 차년도 기획 · 입찰 제안서 보완 초안을 자동 생성하는 B2B 웹서비스입니다.
+
+축제 공식 운영문서(과업지시서 · 공고문 · RFP)와 실제 방문객 다채널 후기(블로그 · 카페 · 네이버 지도 · 카카오맵)를 4대 운영항목(**주차 · 대기 줄 · 먹거리 · 부스**)으로 대조해 **Gap(계획 대비 현장 불만)** 을 도출하고, 차년도 기획 · 입찰 제안서 보완 초안을 자동 생성하는 B2B 웹서비스입니다.
 
 ### 기획 배경
 
@@ -86,6 +87,31 @@
 | **Database** | **`MySQL 8.0`** (소문자 **총 19개 정규화 테이블 · 155컬럼**: 기본 10 + Enterprise 협업 6 + 계정별 저장 과제 2 + 편집 초안 1, `utf8mb4` · InnoDB, 학원 공용 DB `01~24 SQL`) |
 | **텍스트 마이닝 · 감성분석** | KNU 5단계(`+2 / +1 / 0 / -1 / -2`) 기반 **축제 도메인 감성 사전 `KNU-5pt-v1.4.2` (132개 규칙)**, 부분 문자열 오매칭 방지, 이중부정 반전, 팁·사전안내 중립예외(실제 불만 가드), 일반 문맥 오분류 제거(`23~24번 SQL`), **층화 100문장 검증셋** |
 | **AI / OAuth / 보안** | `Gemini API` (`gemini-3.5-flash-lite`, 5xx 3회 자동 재시도) · `Claude API` Structured Outputs + 템플릿 Fallback, Google·Kakao·Naver OAuth 2.0, PII 자동 마스킹 · 업로드 원본 즉시 삭제 · `.env` 분리 |
+
+### 폴더 구조
+
+```text
+FestaView/
+├── backend/
+│   ├── app.py                        # Flask REST API 메인 서버 (인증·조회·작업실 CRUD·HWPX/PII·AI 초안)
+│   ├── oauth.py                      # 구글 · 카카오 · 네이버 OAuth 2.0 소셜 로그인 Blueprint
+│   ├── analytics.py                  # JS UTF-16 형광펜 · 오매칭 방지 · 워드클라우드 · 개최시기 · 4계절 API
+│   ├── collaboration.py              # Enterprise 협업 Blueprint (조직·팀원·역할권한·초안검토·이력·버전복원)
+│   ├── gemini_draft.py               # Gemini API 서버 전용 연동 (Structured JSON · 5xx 3회 재시도 · 안전 로깅)
+│   ├── saved_tasks.py / project_drafts.py / event_conditions.py  # 계정별 과제·편집초안 DB 동기화 · 행사 조건 검증
+│   ├── evidence_selection.py         # 선택 근거 기반 AI 초안 프롬프트 범위 검증 모듈
+│   ├── API_SPEC.md                   # 프론트 연동용 전체 REST API 명세서 (v1.7)
+│   ├── README.md                     # 백엔드 상세 실행 · 테스트 가이드
+│   ├── 01_*.sql ~ 24_*.sql           # MySQL 8.0 총 19테이블·155컬럼 스키마 · 데이터 · 협업/과제/초안 · v1.4.2 정제 SQL
+│   ├── setup_db.py / run_hwpx_demo.py / fix_local_sql20.py / check_gemini.py
+│   ├── 1_패키지설치_및_DB구축.bat / 2_서버실행.bat / 3_HWPX_업로드_시연.bat
+│   ├── analysis/                     # KNU 감성 사전(v1.4.2 132규칙) · 상주/담양 파이프라인 · 100문장 검증셋 · 리포트
+│   ├── tests/                        # 단위 테스트 11종 (72개 테스트 전체 통과)
+│   └── sample_docs/                  # 나라장터 실제 HWPX 시연 샘플
+└── frontend/
+    ├── view_project/                 # React + Vite 메인 웹앱 (SCR_01~08)
+    └── workspace.html                # 내 축제 작업실 연동 프로토타입 (SCR_04~05)
+```
 
 ---
 
@@ -165,10 +191,10 @@ https://github.com/user-attachments/assets/677dd47d-3524-4ca7-9617-dd44d83802b2
 
 | 이름 | 담당 영역 |
 |---|---|
-| **이가영** <br>*(팀장·PM)* | 프론트엔드 총괄 · 서비스 기획 · UI/UX 설계 · 홈·축제 분석 화면 구현 · 인증·요금제·계정 UI 구현 · 발표 PPT 제작 |
-| **신윤주** | 프론트엔드 개발 · UI/UX 설계 · 작업실 3단계(자료 등록·문서 대조·초안 편집) 화면 구현 · 팀 협업 UI 구현 |
-| **박시윤** | 데이터 수집 · 전처리 · 백엔드 · MySQL DB 설계/연동(`01~20 SQL`) · 작업실 권한 연결 · `analysis_runs` · 카카오 OAuth 검증 |
-| **이종혁** | 텍스트 마이닝 · KNU 감성분석(`v1.4.2` 132규칙 · 100문장 검증 · 상주/담양) · 백엔드(`oauth.py` · `analytics.py` · `collaboration.py` · HWPX/보안) · 문서 |
+| **이&nbsp;가&nbsp;영** | *(팀장·PM)* 프론트엔드 총괄 · 서비스 기획 · UI/UX 설계 · 홈·축제 분석 화면 구현 · 인증·요금제·계정 UI 구현 · 발표 PPT 제작 |
+| **신&nbsp;윤&nbsp;주** | 프론트엔드 개발 · UI/UX 설계 · 작업실 3단계(자료 등록·문서 대조·초안 편집) 화면 구현 · 팀 협업 UI 구현 |
+| **박&nbsp;시&nbsp;윤** | 데이터 수집 · 전처리 · 백엔드 · MySQL DB 설계/연동(`01~20 SQL`) · 작업실 권한 연결 · `analysis_runs` · 카카오 OAuth 검증 |
+| **이&nbsp;종&nbsp;혁** | 텍스트 마이닝 · KNU 감성분석(`v1.4.2` 132규칙 · 100문장 검증 · 상주/담양) · 백엔드(`oauth.py` · `analytics.py` · `collaboration.py` · HWPX/보안) · 문서 |
 
 - **Git 협업 규칙:** 작업 전 `git pull origin main`, 프론트(`frontend/`)와 백엔드(`backend/`)·기능별 Blueprint 모듈 분리로 충돌 최소화, 커밋 컨벤션(`feat:` / `fix:` / `docs:` / `chore:`) 준수
 - **보안 수칙:** `.env` 파일(DB 접속 정보 · 비밀번호 · API/OAuth 키) 및 개인정보 포함 원본 데이터는 절대 GitHub에 업로드하지 않습니다.
@@ -186,37 +212,11 @@ https://github.com/user-attachments/assets/677dd47d-3524-4ca7-9617-dd44d83802b2
 | **형광펜 원문 위치(Python↔JS) 불일치** | 이모지(`🍜` 등) 포함 문장에서 Python 문자 인덱스와 JS UTF-16 `slice` 위치 차이 발생 | `len(text[:idx].encode('utf-16-le')) // 2` UTF-16 변환 적용 → 이모지 포함 문장 100% 일치 확인 |
 | **타 프로젝트 전용 문서 대조 혼입** | `official_docs`가 `festival_id`로만 조회되어 동일 축제의 타 프로젝트 문서 노출 가능 | `10번 SQL`로 `official_docs.project_id` 추가 (`NULL`=공용, 값=전용 격리) + `401/403` 소유권 차단 |
 | **담양 사전안내·팁 문장 오분류 및 날짜 누락** | 초기 파일럿 부정 148건만 존재했고, 확장 후에도 `"꿀팁·오전 방문 추천"`·`"사고(구매)"`·일반 문맥 등이 부정 근거에 혼입됨 | `12·13·17·19·23·24번 SQL`로 전체 분석 확장, 태그 보완 및 날짜 누락 정정, `KNU-5pt-v1.4.2` 팁·사전안내·일반 문맥 오분류 51건 정리 → **담양 730문장(부정 7.5%) · 상주 225문장 · 전체 1,315건 최종 확정** |
+| **한 문단 운영 자료가 하나의 항목으로 분류되는 오류** | 줄바꿈만으로 문서를 분할하여, 한 문단에 포함된 주차·대기 줄·먹거리 등 여러 운영 조항을 하나의 분류 단위로 처리 | `app.py`의 `_split_segments()`에서 번호 항목·문장 종결 기준으로 먼저 분할한 뒤 항목별 분류 적용 → 번호·문장 분할 확인 및 회귀 테스트 4개 통과 |
 
 ---
 
-## 6. 폴더 구조
-
-```text
-FestaView/
-├── backend/
-│   ├── app.py                        # Flask REST API 메인 서버 (인증·조회·작업실 CRUD·HWPX/PII·AI 초안)
-│   ├── oauth.py                      # 구글 · 카카오 · 네이버 OAuth 2.0 소셜 로그인 Blueprint
-│   ├── analytics.py                  # JS UTF-16 형광펜 · 오매칭 방지 · 워드클라우드 · 개최시기 · 4계절 API
-│   ├── collaboration.py              # Enterprise 협업 Blueprint (조직·팀원·역할권한·초안검토·이력·버전복원)
-│   ├── gemini_draft.py               # Gemini API 서버 전용 연동 (Structured JSON · 5xx 3회 재시도 · 안전 로깅)
-│   ├── saved_tasks.py / project_drafts.py / event_conditions.py  # 계정별 과제·편집초안 DB 동기화 · 행사 조건 검증
-│   ├── evidence_selection.py         # 선택 근거 기반 AI 초안 프롬프트 범위 검증 모듈
-│   ├── API_SPEC.md                   # 프론트 연동용 전체 REST API 명세서 (v1.7)
-│   ├── README.md                     # 백엔드 상세 실행 · 테스트 가이드
-│   ├── 01_*.sql ~ 24_*.sql           # MySQL 8.0 총 19테이블·155컬럼 스키마 · 데이터 · 협업/과제/초안 · v1.4.2 정제 SQL
-│   ├── setup_db.py / run_hwpx_demo.py / fix_local_sql20.py / check_gemini.py
-│   ├── 1_패키지설치_및_DB구축.bat / 2_서버실행.bat / 3_HWPX_업로드_시연.bat
-│   ├── analysis/                     # KNU 감성 사전(v1.4.2 132규칙) · 상주/담양 파이프라인 · 100문장 검증셋 · 리포트
-│   ├── tests/                        # 단위 테스트 11종 (72개 테스트 전체 통과)
-│   └── sample_docs/                  # 나라장터 실제 HWPX 시연 샘플
-└── frontend/
-    ├── view_project/                 # React + Vite 메인 웹앱 (SCR_01~08)
-    └── workspace.html                # 내 축제 작업실 연동 프로토타입 (SCR_04~05)
-```
-
----
-
-## 7. 빠른 실행 및 테스트 (Windows)
+## 11. 빠른 실행 및 테스트 (Windows)
 
 ### ① 백엔드 실행 (`http://127.0.0.1:5000`)
 1. `git pull origin main`
