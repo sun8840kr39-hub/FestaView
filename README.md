@@ -160,6 +160,23 @@ https://github.com/user-attachments/assets/677dd47d-3524-4ca7-9617-dd44d83802b2
 
 
 ---
+
+## 9. 팀원 소개 및 협업 규칙
+
+| 이름 | 담당 영역 |
+|---|---|
+| **이가영** <br>*(팀장·PM)* | 프론트엔드 총괄 · 서비스 기획 · UI/UX 설계 · 홈·축제 분석 화면 구현 · 인증·요금제·계정 UI 구현 · 발표 PPT 제작 |
+| **신윤주** | 프론트엔드 개발 · UI/UX 설계 · 작업실 3단계(자료 등록·문서 대조·초안 편집) 화면 구현 · 팀 협업 UI 구현 |
+| **박시윤** | 데이터 수집 · 전처리 · 백엔드 · MySQL DB 설계/연동(`01~20 SQL`) · 작업실 권한 연결 · `analysis_runs` · 카카오 OAuth 검증 |
+| **이종혁** | 텍스트 마이닝 · KNU 감성분석(`v1.4.2` 132규칙 · 100문장 검증 · 상주/담양) · 백엔드(`oauth.py` · `analytics.py` · `collaboration.py` · HWPX/보안) · 문서 |
+
+- **Git 협업 규칙:** 작업 전 `git pull origin main`, 프론트(`frontend/`)와 백엔드(`backend/`)·기능별 Blueprint 모듈 분리로 충돌 최소화, 커밋 컨벤션(`feat:` / `fix:` / `docs:` / `chore:`) 준수
+- **보안 수칙:** `.env` 파일(DB 접속 정보 · 비밀번호 · API/OAuth 키) 및 개인정보 포함 원본 데이터는 절대 GitHub에 업로드하지 않습니다.
+
+> 상세 API 문서는 [backend/API_SPEC.md](./backend/API_SPEC.md)(v1.7), 백엔드 상세 가이드는 [backend/README.md](./backend/README.md)를 참고하세요.
+
+---
+
 ## 10. 핵심 트러블슈팅 요약
 
 | 문제 상황 | 원인 | 해결 및 검증 결과 |
@@ -225,17 +242,3 @@ python -m unittest discover -s tests -v
 ```
 
 ---
-
-## 8. 팀원 소개 및 협업 규칙
-
-| 이름 | 담당 영역 |
-|---|---|
-| **이가영** *(팀장)* | 기획 · UI/UX · 프론트엔드(`React + Vite`) · 일정 관리 |
-| **신윤주** | 기획 · UI/UX · 프론트엔드(`React + Vite` · `workspace.html`) |
-| **박시윤** | 데이터 수집 · 전처리 · 백엔드 · MySQL DB 설계/연동(`01~20 SQL`) · 작업실 권한 연결 · `analysis_runs` · 카카오 OAuth 검증 |
-| **이종혁** | 텍스트 마이닝 · KNU 감성분석(`v1.4.2` 132규칙 · 100문장 검증 · 상주/담양) · 백엔드(`oauth.py` · `analytics.py` · `collaboration.py` · HWPX/보안) · 문서 |
-
-- **Git 협업 규칙:** 작업 전 `git pull origin main`, 프론트(`frontend/`)와 백엔드(`backend/`)·기능별 Blueprint 모듈 분리로 충돌 최소화, 커밋 컨벤션(`feat:` / `fix:` / `docs:` / `chore:`) 준수
-- **보안 수칙:** `.env` 파일(DB 접속 정보 · 비밀번호 · API/OAuth 키) 및 개인정보 포함 원본 데이터는 절대 GitHub에 업로드하지 않습니다.
-
-> 상세 API 문서는 [backend/API_SPEC.md](./backend/API_SPEC.md)(v1.7), 백엔드 상세 가이드는 [backend/README.md](./backend/README.md)를 참고하세요.
