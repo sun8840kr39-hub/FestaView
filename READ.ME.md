@@ -197,10 +197,18 @@ https://github.com/user-attachments/assets/677dd47d-3524-4ca7-9617-dd44d83802b2
     <th width="25%" align="center">이종혁</th>
   </tr>
   <tr>
-    <td align="center"><img src="이가영_이미지주소" width="120" alt="이가영 캐릭터"></td>
-    <td align="center"><img src="신윤주_이미지주소" width="120" alt="신윤주 캐릭터"></td>
-    <td align="center"><img src="박시윤_이미지주소" width="120" alt="박시윤 캐릭터"></td>
-    <td align="center"><img src="이종혁_이미지주소" width="120" alt="이종혁 캐릭터"></td>
+    <td align="center" valign="middle">
+      <img src="https://github.com/user-attachments/assets/5d3db320-13e8-4bc9-ada0-cbfac2626b50" height="150" alt="이가영 캐릭터">
+    </td>
+    <td align="center" valign="middle">
+      <img src="https://github.com/user-attachments/assets/29a488f1-5837-49c6-8e77-3b5580136a94" height="150" alt="신윤주 캐릭터">
+    </td>
+    <td align="center" valign="middle">
+      <img src="https://github.com/user-attachments/assets/28a123de-ab74-4cd3-be73-3a52f11fbd4e" height="150" alt="박시윤 캐릭터">
+    </td>
+    <td align="center" valign="middle">
+      <img src="https://github.com/user-attachments/assets/6f2add94-f9f3-45b3-9aaf-c129ffb0125d" height="150" alt="이종혁 캐릭터">
+    </td>
   </tr>
   <tr>
     <td align="center"><b>팀장 · PM / Frontend</b></td>
@@ -239,7 +247,7 @@ https://github.com/user-attachments/assets/677dd47d-3524-4ca7-9617-dd44d83802b2
     </td>
   </tr>
   <tr>
-    <td align="center"><a href="https://github.com/이가영_아이디">GitHub</a></td>
+    <td align="center"><a href="https://github.com/sun8840kr39-hub">GitHub</a></td>
     <td align="center"><a href="https://github.com/신윤주_아이디">GitHub</a></td>
     <td align="center"><a href="https://github.com/박시윤_아이디">GitHub</a></td>
     <td align="center"><a href="https://github.com/이종혁_아이디">GitHub</a></td>
