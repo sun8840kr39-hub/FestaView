@@ -189,12 +189,62 @@ https://github.com/user-attachments/assets/677dd47d-3524-4ca7-9617-dd44d83802b2
 
 ## 9. 팀원 소개 및 협업 규칙
 
-| 이름 | 담당 영역 |
-|---|---|
-| **이&nbsp;가&nbsp;영** | *(팀장·PM)* 프론트엔드 총괄 · 서비스 기획 · UI/UX 설계 · 홈·축제 분석 화면 구현 · 인증·요금제·계정 UI 구현 · 발표 PPT 제작 |
-| **신&nbsp;윤&nbsp;주** | 프론트엔드 개발 · UI/UX 설계 · 작업실 3단계(자료 등록·문서 대조·초안 편집) 화면 구현 · 팀 협업 UI 구현 |
-| **박&nbsp;시&nbsp;윤** | 데이터 수집 · 전처리 · 백엔드 · MySQL DB 설계/연동(`01~20 SQL`) · 작업실 권한 연결 · `analysis_runs` · 카카오 OAuth 검증 |
-| **이&nbsp;종&nbsp;혁** | 텍스트 마이닝 · KNU 감성분석(`v1.4.2` 132규칙 · 100문장 검증 · 상주/담양) · 백엔드(`oauth.py` · `analytics.py` · `collaboration.py` · HWPX/보안) · 문서 |
+<table width="100%">
+  <tr>
+    <th width="25%" align="center">이가영</th>
+    <th width="25%" align="center">신윤주</th>
+    <th width="25%" align="center">박시윤</th>
+    <th width="25%" align="center">이종혁</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="이가영_이미지주소" width="120" alt="이가영 캐릭터"></td>
+    <td align="center"><img src="신윤주_이미지주소" width="120" alt="신윤주 캐릭터"></td>
+    <td align="center"><img src="박시윤_이미지주소" width="120" alt="박시윤 캐릭터"></td>
+    <td align="center"><img src="이종혁_이미지주소" width="120" alt="이종혁 캐릭터"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>팀장 · PM / Frontend</b></td>
+    <td align="center"><b>Frontend</b></td>
+    <td align="center"><b>Backend · DB</b></td>
+    <td align="center"><b>Backend · 텍스트 마이닝</b></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      프론트엔드 총괄<br>
+      서비스 기획 · UI/UX 설계<br>
+      홈·축제 분석 화면 구현<br>
+      인증·요금제·계정 UI 구현<br>
+      발표 PPT 제작
+    </td>
+    <td align="center" valign="top">
+      프론트엔드 개발<br>
+      UI/UX 설계<br>
+      작업실 3단계 화면 구현<br>
+      (자료 등록·문서 대조·초안 편집)<br>
+      팀 협업 UI 구현
+    </td>
+    <td align="center" valign="top">
+      데이터 수집 · 전처리 · 백엔드<br>
+      MySQL DB 설계/연동(<code>01~20 SQL</code>)<br>
+      작업실 권한 연결<br>
+      <code>analysis_runs</code><br>
+      카카오 OAuth 검증
+    </td>
+    <td align="center" valign="top">
+      텍스트 마이닝<br>
+      KNU 감성분석<br>
+      (<code>v1.4.2</code> 132규칙 · 100문장 검증 · 상주/담양)<br>
+      백엔드(<code>oauth.py</code> · <code>analytics.py</code> · <code>collaboration.py</code> · HWPX/보안)<br>
+      문서
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><a href="https://github.com/이가영_아이디">GitHub</a></td>
+    <td align="center"><a href="https://github.com/신윤주_아이디">GitHub</a></td>
+    <td align="center"><a href="https://github.com/박시윤_아이디">GitHub</a></td>
+    <td align="center"><a href="https://github.com/이종혁_아이디">GitHub</a></td>
+  </tr>
+</table>
 
 - **Git 협업 규칙:** 작업 전 `git pull origin main`, 프론트(`frontend/`)와 백엔드(`backend/`)·기능별 Blueprint 모듈 분리로 충돌 최소화, 커밋 컨벤션(`feat:` / `fix:` / `docs:` / `chore:`) 준수
 - **보안 수칙:** `.env` 파일(DB 접속 정보 · 비밀번호 · API/OAuth 키) 및 개인정보 포함 원본 데이터는 절대 GitHub에 업로드하지 않습니다.
