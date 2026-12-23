@@ -250,7 +250,7 @@ https://github.com/user-attachments/assets/677dd47d-3524-4ca7-9617-dd44d83802b2
     <td align="center"><a href="https://github.com/sun8840kr39-hub">GitHub</a></td>
     <td align="center"><a href="https://github.com/신윤주_아이디">GitHub</a></td>
     <td align="center"><a href="https://github.com/박시윤_아이디">GitHub</a></td>
-    <td align="center"><a href="https://github.com/이종혁_아이디">GitHub</a></td>
+    <td align="center"><a href="https://github.com/jonghyuk-dev">GitHub</a></td>
   </tr>
 </table>
 
