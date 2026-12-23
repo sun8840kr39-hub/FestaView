@@ -249,7 +249,7 @@ https://github.com/user-attachments/assets/677dd47d-3524-4ca7-9617-dd44d83802b2
   <tr>
     <td align="center"><a href="https://github.com/sun8840kr39-hub">GitHub</a></td>
     <td align="center"><a href="https://github.com/shinyj688-wq">GitHub</a></td>
-    <td align="center"><a href="https://github.com/박시윤_아이디">GitHub</a></td>
+    <td align="center"><a href="https://github.com/medais2187-ship-it">GitHub</a></td>
     <td align="center"><a href="https://github.com/jonghyuk-dev">GitHub</a></td>
   </tr>
 </table>
